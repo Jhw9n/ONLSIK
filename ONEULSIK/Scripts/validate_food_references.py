@@ -40,6 +40,10 @@ def main():
                 raise ValueError(f"Not a general food of the declared category: {entry['name']}")
             if any(not math.isfinite(row[column]) or row[column] < 0 for column in ("calories", "carbohydrates", "protein", "fat")):
                 raise ValueError(f"Invalid nutrition: {entry['name']}")
+            # 지정 자료 고정(pinnedReference, 2026-12-07): true/false만, 고정 항목에는 sameNameMedian이 없어야 한다.
+            pinned = entry.get("pinnedReference", False)
+            if not isinstance(pinned, bool) or (pinned and "sameNameMedian" in entry):
+                raise ValueError(f"Invalid pinnedReference: {entry['name']}")
             # 같은 이름 '음식' 자료의 가운데 값(#51, D5): 지정 자료와 이름·기준 단위가 같은 자료로 음식 DB에서 다시 계산해 같아야 한다.
             if "sameNameMedian" in entry:
                 same = database.execute(

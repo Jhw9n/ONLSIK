@@ -193,6 +193,7 @@ private actor FoodCatalogDatabase {
             )
             SELECT \(selectedColumns) FROM matches
             LEFT JOIN medians ON \(isSameNameDish) AND median_name = search_name AND median_unit = basis_unit
+                AND matches.id NOT IN (SELECT value FROM json_each(?))
             WHERE duplicate_rank = 1
             """
         // 같은 이름·단위 자료 중 남길 하나: 참고표 지정(preferredID) > 대표 자료 지정 표(GuideRepresentatives.json)
@@ -200,7 +201,10 @@ private actor FoodCatalogDatabase {
         // 남긴 자료가 브랜드 없는 '음식'이고 같은 이름·같은 기준 단위(g끼리, mL끼리) '음식' 자료가 2건 이상이면 영양값은
         // 그 묶음의 가운데 값이다(2026-12-07 사용자 결정 D5, 참고표 sameNameMedian과 같은 규칙): 100당 열량, 식품코드 순으로
         // 정렬해 홀수면 가운데 자료, 짝수면 가운데 두 자료의 평균(탄수화물·단백질·지방도 같은 자료로). 식품코드·이름·출처는 남긴 자료 그대로다.
+        // 참고표 지정 자료 고정 항목(pinnedReference)이 가리키는 자료는 가운데 값을 쓰지 않고 그 자료 값 그대로다.
         parameters.insert(contentsOf: [preferredID ?? "", GuideRepresentativeCatalog.foodIDsJSON], at: 0)
+        // 지정 자료 고정 참고표 항목(pinnedReference)의 자료는 가운데 값으로 바꾸지 않는다(2026-12-07 사용자 결정).
+        parameters.append(FoodReferenceCatalog.pinnedReferenceIDsJSON)
         if !terms.isEmpty {
             // 이름 일치 순위: 전체 일치 > 쉼표로 나뉜 이름 조각 일치(예: "증류주, 소주, 희석식") >
             // 첫 단어 일치(예: "만두 군만두"의 "만두") > 접두사(예: "만두국") > 조각 접두사 >

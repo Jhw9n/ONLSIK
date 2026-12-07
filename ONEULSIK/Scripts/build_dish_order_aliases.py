@@ -21,6 +21,8 @@ sameNameMedian에 가운데 값(100g·100mL당 열량·탄수화물·단백질·
 100당 열량으로 정렬해 홀수면 가운데 자료, 짝수면 가운데 두 자료의 평균(영양소도 같은 자료로). 앱은 지정 자료의 영양값을
 이 값으로 바꿔 쓴다. g 자료와 mL 자료는 합치지 않고 지정 자료와 같은 단위 자료만 센다. 단위가 섞인 이름은 `mixed`로 목록을 낸다.
 손으로 넣은 참고표 항목도 지정 자료가 브랜드 없는 '음식'이면 같은 규칙으로 sameNameMedian을 넣는다(apply, D5).
+단, 외부 근거(외식 영양성분 자료집 등)에 맞춰 특정 자료를 지정한 항목은 "pinnedReference": true(지정 자료 고정)로 두고
+sameNameMedian을 넣지 않는다(있으면 뺀다, 2026-12-07 사용자 결정). 앱 검색 경로도 그 자료에는 가운데 값을 쓰지 않는다.
 
 사용법:
   python3 -B Scripts/build_dish_order_aliases.py report          # 개수·예시 출력
@@ -263,7 +265,8 @@ def with_manual_medians(raw):
             continue
         row = database.execute("SELECT * FROM foods WHERE id = ?", (entry["referenceID"],)).fetchone()
         median = None
-        if row is not None and row["brand"] == "" and row["category"] == "음식":
+        # 지정 자료 고정(pinnedReference, 2026-12-07 사용자 결정): 외부 근거에 맞춰 일부러 지정한 자료라 가운데 값을 넣지 않는다.
+        if row is not None and row["brand"] == "" and row["category"] == "음식" and entry.get("pinnedReference") is not True:
             same = database.execute("SELECT * FROM foods WHERE category = '음식' AND brand = '' AND name = ?", (row["name"],)).fetchall()
             median = same_name_median(same, row["basis_unit"])
         if entry.get("sameNameMedian") == median:

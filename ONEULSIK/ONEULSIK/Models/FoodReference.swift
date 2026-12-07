@@ -23,6 +23,10 @@ nonisolated struct FoodReference: Decodable, Sendable {
     /// 100당 열량으로 정렬해 홀수면 가운데 자료, 짝수면 가운데 두 자료의 평균(영양소도 같은 자료로). 단위가 섞인 이름은 없다.
     /// 값은 Scripts/build_dish_order_aliases.py가 음식 DB에서 계산해 넣는다. 앱은 지정 자료의 영양값을 이 값으로 바꿔 쓴다.
     let sameNameMedian: SameNameMedian?
+    /// 지정 자료 고정(선택, 기본 false, 2026-12-07 사용자 결정). 외부 근거(외식 영양성분 자료집 등)에 맞춰 같은 이름 자료 중
+    /// 특정 자료를 일부러 지정한 항목. 같은 이름 자료의 가운데 값(sameNameMedian, 검색 경로 가운데 값 D5)을 쓰지 않고
+    /// 지정 자료의 영양값 그대로 쓴다. 근거는 basisNote에 적는다.
+    let pinnedReference: Bool?
 
     nonisolated struct SameNameMedian: Decodable, Sendable {
         let count: Int
@@ -34,11 +38,12 @@ nonisolated struct FoodReference: Decodable, Sendable {
     }
 
     var allowsBranded: Bool { allowsBrandedProduct == true }
+    var isPinned: Bool { pinnedReference == true }
 
     /// 지정 자료에 같은 이름 자료의 가운데 값을 적용한 자료. 지정 자료 그대로가 아니거나(같은 요리 g 자료로 바뀐 경우 등)
     /// 단위가 다르면 그대로 둔다. 이름·출처·분량 정보는 그대로이고 영양값만 바뀐다.
     func applyingSameNameMedian(to food: FoodCatalogItem) -> FoodCatalogItem {
-        guard let median = sameNameMedian, food.id == referenceID, food.amountUnit == median.unit, food.baseAmount > 0 else { return food }
+        guard !isPinned, let median = sameNameMedian, food.id == referenceID, food.amountUnit == median.unit, food.baseAmount > 0 else { return food }
         let scale = food.baseAmount / 100
         var result = FoodCatalogItem(id: food.id, name: food.name, servingUnit: food.servingUnit, servingGrams: food.servingGrams,
             nutrition: NutritionValues(calories: median.calories * scale, carbohydrateGrams: median.carbohydrates * scale,
@@ -70,6 +75,13 @@ nonisolated enum FoodReferenceCatalog {
               let data = try? Data(contentsOf: url),
               let entries = try? JSONDecoder().decode([FoodReference].self, from: data) else { return [] }
         return entries
+    }()
+
+    /// 지정 자료 고정 항목(pinnedReference)의 지정 자료 식품코드. 검색 경로 가운데 값(D5)에서 빼려고 SQLite json_each로 넘기는 JSON 배열.
+    static let pinnedReferenceIDsJSON: String = {
+        let ids = entries.filter(\.isPinned).map(\.referenceID)
+        guard let data = try? JSONEncoder().encode(ids), let text = String(data: data, encoding: .utf8) else { return "[]" }
+        return text
     }()
 
     /// 이름(정규화 키) → 항목. 같은 키가 여러 항목에 있으면 파일 앞쪽 항목(전과 같은 `first` 규칙).
