@@ -22,6 +22,7 @@ def main():
     root = Path(__file__).resolve().parents[1]
     folder = root / "ONEULSIK/Resource/Data"
     entries = json.loads((folder / "FoodReferences.json").read_text())
+    guide_ids = {item["foodID"] for item in json.loads((folder / "GuideRepresentatives.json").read_text())["entries"]}
     aliases = {}
     with sqlite3.connect(f"file:{folder / 'FoodCatalog.sqlite'}?mode=ro", uri=True) as database:
         database.row_factory = sqlite3.Row
@@ -41,8 +42,9 @@ def main():
             if any(not math.isfinite(row[column]) or row[column] < 0 for column in ("calories", "carbohydrates", "protein", "fat")):
                 raise ValueError(f"Invalid nutrition: {entry['name']}")
             # 지정 자료 고정(pinnedReference, 2026-12-07): true/false만, 고정 항목에는 sameNameMedian이 없어야 한다.
+            # 대표 자료 지정 표(GuideRepresentatives.json) 자료를 가리키는 항목도 같은 이유로 sameNameMedian이 없어야 한다.
             pinned = entry.get("pinnedReference", False)
-            if not isinstance(pinned, bool) or (pinned and "sameNameMedian" in entry):
+            if not isinstance(pinned, bool) or ((pinned or entry["referenceID"] in guide_ids) and "sameNameMedian" in entry):
                 raise ValueError(f"Invalid pinnedReference: {entry['name']}")
             # 같은 이름 '음식' 자료의 가운데 값(#51, D5): 지정 자료와 이름·기준 단위가 같은 자료로 음식 DB에서 다시 계산해 같아야 한다.
             if "sameNameMedian" in entry:

@@ -43,7 +43,7 @@ nonisolated struct FoodReference: Decodable, Sendable {
     /// 지정 자료에 같은 이름 자료의 가운데 값을 적용한 자료. 지정 자료 그대로가 아니거나(같은 요리 g 자료로 바뀐 경우 등)
     /// 단위가 다르면 그대로 둔다. 이름·출처·분량 정보는 그대로이고 영양값만 바뀐다.
     func applyingSameNameMedian(to food: FoodCatalogItem) -> FoodCatalogItem {
-        guard !isPinned, let median = sameNameMedian, food.id == referenceID, food.amountUnit == median.unit, food.baseAmount > 0 else { return food }
+        guard !FoodReferenceCatalog.isPinnedFood(referenceID, reference: self), let median = sameNameMedian, food.id == referenceID, food.amountUnit == median.unit, food.baseAmount > 0 else { return food }
         let scale = food.baseAmount / 100
         var result = FoodCatalogItem(id: food.id, name: food.name, servingUnit: food.servingUnit, servingGrams: food.servingGrams,
             nutrition: NutritionValues(calories: median.calories * scale, carbohydrateGrams: median.carbohydrates * scale,
@@ -77,10 +77,20 @@ nonisolated enum FoodReferenceCatalog {
         return entries
     }()
 
-    /// 지정 자료 고정 항목(pinnedReference)의 지정 자료 식품코드. 검색 경로 가운데 값(D5)에서 빼려고 SQLite json_each로 넘기는 JSON 배열.
-    static let pinnedReferenceIDsJSON: String = {
-        let ids = entries.filter(\.isPinned).map(\.referenceID)
-        guard let data = try? JSONEncoder().encode(ids), let text = String(data: data, encoding: .utf8) else { return "[]" }
+    /// 근거를 남겨 지정한 자료(2026-12-07 사용자 결정): 같은 이름 자료의 가운데 값(D5)보다 지정 자료 값이 우선한다.
+    /// - 참고표 지정 자료 고정 항목(pinnedReference)의 지정 자료
+    /// - 대표 자료 지정 표(GuideRepresentatives.json, 외식 영양성분 자료집 값에 맞춘 자료)의 지정 자료
+    /// 이 자료는 검색 경로 가운데 값도, 참고표 sameNameMedian도 쓰지 않고 자료 값 그대로다.
+    static let pinnedFoodIDs: Set<String> = Set(entries.filter(\.isPinned).map(\.referenceID)).union(GuideRepresentativeCatalog.foodIDs)
+
+    /// 지정 자료인지(위 두 근거 중 하나). reference를 주면 그 항목의 pinnedReference도 본다.
+    static func isPinnedFood(_ id: String, reference: FoodReference? = nil) -> Bool {
+        reference?.isPinned == true || pinnedFoodIDs.contains(id)
+    }
+
+    /// pinnedFoodIDs를 SQLite json_each로 넘기는 JSON 배열(검색 경로 가운데 값에서 뺄 자료)
+    static let pinnedFoodIDsJSON: String = {
+        guard let data = try? JSONEncoder().encode(pinnedFoodIDs.sorted()), let text = String(data: data, encoding: .utf8) else { return "[]" }
         return text
     }()
 

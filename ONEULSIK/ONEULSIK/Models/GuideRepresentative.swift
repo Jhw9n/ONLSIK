@@ -3,7 +3,8 @@ import Foundation
 /// 대표 자료 지정 표(Resource/Data/GuideRepresentatives.json, 2026-11-19 결정).
 /// 대표 분량 출처가 식약처 「외식 영양성분 자료집 제2권」(2013)인 음식에서 자료집의 100g당 열량과 ±2% 안에서 맞는
 /// g 기준 DB 자료. 검색이 같은 이름·단위 일반 음식 중 하나를 남길 때 참고표 지정 다음으로 먼저 둔다.
-/// 표는 Scripts/build_guide_representatives.py가 만든다.
+/// 표는 Scripts/build_guide_representatives.py가 만든다. 지정 자료는 근거를 남겨 지정한 자료라 같은 이름 자료의 가운데 값(D5)을
+/// 쓰지 않는다(2026-12-07 사용자 결정, FoodReferenceCatalog.pinnedFoodIDs).
 nonisolated enum GuideRepresentativeCatalog {
     struct Entry: Decodable, Sendable {
         /// 지정 자료의 DB 이름
