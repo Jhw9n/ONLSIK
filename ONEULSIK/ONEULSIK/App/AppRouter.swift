@@ -13,6 +13,10 @@ enum AppRoute: Hashable {
     case settings
     /// 설정 > 검색 개선 기록(#51)
     case searchImprovementLog
+    #if DEBUG
+    /// 설정 > 평가 세트 실행(#53, Debug 빌드 전용)
+    case mealEvaluation
+    #endif
 }
 
 /// 스택에 올린 화면 하나. 화면은 연 곳에서 만들어 넘기고(그 화면의 값·콜백을 그대로 쓰기 위해),
