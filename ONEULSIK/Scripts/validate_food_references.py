@@ -40,10 +40,11 @@ def main():
                 raise ValueError(f"Not a general food of the declared category: {entry['name']}")
             if any(not math.isfinite(row[column]) or row[column] < 0 for column in ("calories", "carbohydrates", "protein", "fat")):
                 raise ValueError(f"Invalid nutrition: {entry['name']}")
-            # 같은 이름 '음식' 자료의 가운데 값(#51): 음식 DB에서 다시 계산해 같아야 한다(단위가 섞이면 없어야 한다).
+            # 같은 이름 '음식' 자료의 가운데 값(#51, D5): 지정 자료와 이름·기준 단위가 같은 자료로 음식 DB에서 다시 계산해 같아야 한다.
             if "sameNameMedian" in entry:
                 same = database.execute(
-                    "SELECT * FROM foods WHERE category = '음식' AND brand = '' AND name = ?", (row["name"],)).fetchall()
+                    "SELECT * FROM foods WHERE category = '음식' AND brand = '' AND name = ? AND basis_unit = ?",
+                    (row["name"], row["basis_unit"])).fetchall()
                 units = {item["basis_unit"] for item in same}
                 ordered = sorted(same, key=lambda item: (item["calories"], item["id"]))
                 middle = len(ordered) // 2
