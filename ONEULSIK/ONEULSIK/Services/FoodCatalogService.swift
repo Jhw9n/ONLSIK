@@ -147,6 +147,12 @@ private actor FoodCatalogDatabase {
         let nutritionKey = ["calories", "carbohydrates", "protein", "fat"]
             .map { "CASE WHEN \(isGeneralFood) THEN NULL ELSE \($0) END" }
             .joined(separator: ", ")
+        // 가운데 값(D5) 대상: 브랜드 없는 '음식' 자료(원재료·가공식품·업체 제품은 그대로)
+        let isSameNameDish = "brand = '' AND category = '음식'"
+        let selectedColumns = columns.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.map { column in
+            ["calories", "carbohydrates", "protein", "fat"].contains(column)
+                ? "COALESCE(medians.\(column), matches.\(column)) AS \(column)" : "matches.\(column)"
+        }.joined(separator: ", ")
         var filter = ""
         var parameters: [String] = []
         if !terms.isEmpty {
@@ -169,12 +175,37 @@ private actor FoodCatalogDatabase {
                             \(priority), source_date DESC, id
                     ) AS duplicate_rank
                 FROM foods\(filter)
+            ),
+            ranked AS (
+                SELECT search_name AS median_name, basis_unit AS median_unit,
+                    calories AS median_calories, carbohydrates AS median_carbohydrates, protein AS median_protein, fat AS median_fat,
+                    ROW_NUMBER() OVER (PARTITION BY search_name, basis_unit ORDER BY calories, id) AS median_rank,
+                    COUNT(*) OVER (PARTITION BY search_name, basis_unit) AS median_count
+                FROM matches WHERE \(isSameNameDish)
+            ),
+            medians AS (
+                SELECT median_name, median_unit,
+                    ROUND(AVG(median_calories), 4) AS calories, ROUND(AVG(median_carbohydrates), 4) AS carbohydrates,
+                    ROUND(AVG(median_protein), 4) AS protein, ROUND(AVG(median_fat), 4) AS fat
+                FROM ranked
+                WHERE median_count >= 2 AND median_rank IN ((median_count + 1) / 2, (median_count + 2) / 2)
+                GROUP BY median_name, median_unit
             )
-            SELECT \(columns) FROM matches WHERE duplicate_rank = 1
+            SELECT \(selectedColumns) FROM matches
+            LEFT JOIN medians ON \(isSameNameDish) AND median_name = search_name AND median_unit = basis_unit
+                AND matches.id NOT IN (SELECT value FROM json_each(?))
+            WHERE duplicate_rank = 1
             """
         // 같은 이름·단위 자료 중 남길 하나: 참고표 지정(preferredID) > 대표 자료 지정 표(GuideRepresentatives.json)
         // > priority > 최신 기준일 > 식품코드. 일반 음식은 기준일이 모두 같아 지정이 없으면 식품코드 순으로 정해진다.
+        // 남긴 자료가 브랜드 없는 '음식'이고 같은 이름·같은 기준 단위(g끼리, mL끼리) '음식' 자료가 2건 이상이면 영양값은
+        // 그 묶음의 가운데 값이다(2026-12-07 사용자 결정 D5, 참고표 sameNameMedian과 같은 규칙): 100당 열량, 식품코드 순으로
+        // 정렬해 홀수면 가운데 자료, 짝수면 가운데 두 자료의 평균(탄수화물·단백질·지방도 같은 자료로). 식품코드·이름·출처는 남긴 자료 그대로다.
+        // 근거를 남겨 지정한 자료(참고표 pinnedReference, 대표 자료 지정 표 GuideRepresentatives.json)는 가운데 값을 쓰지 않고
+        // 그 자료 값 그대로다(FoodReferenceCatalog.pinnedFoodIDs).
         parameters.insert(contentsOf: [preferredID ?? "", GuideRepresentativeCatalog.foodIDsJSON], at: 0)
+        // 근거를 남겨 지정한 자료(참고표 pinnedReference, GuideRepresentatives.json)는 가운데 값으로 바꾸지 않는다(2026-12-07 사용자 결정).
+        parameters.append(FoodReferenceCatalog.pinnedFoodIDsJSON)
         if !terms.isEmpty {
             // 이름 일치 순위: 전체 일치 > 쉼표로 나뉜 이름 조각 일치(예: "증류주, 소주, 희석식") >
             // 첫 단어 일치(예: "만두 군만두"의 "만두") > 접두사(예: "만두국") > 조각 접두사 >

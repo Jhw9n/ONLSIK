@@ -16,6 +16,9 @@ Git 이슈·브랜치·커밋·PR 규칙은 `Docs/GitWorkflow.md`를 따른다.
 | 대표 분량 음식 전체 점검(L03) | `ONEULSIKTests/PortionAuditTests.swift`, 기준선 `ONEULSIKTests/PortionAuditBaseline.json`(규칙: `Docs/FoodResolution.md`) |
 | 음식 DB 1인분 중량 점검(L04) | `ONEULSIKTests/DishServingTests.swift`(보고만 함: 대표 분량표·참고표와 20% 넘게 다른 음식, 1인분 상한으로 안 쓰는 값) |
 | 음식 DB 1인분 중량 데이터 | `ONEULSIK/Resource/Data/DishServings.json`(생성: `Scripts/build_dish_servings.py <식약처 음식 DB xlsx>`, `--check`로 다시 만든 결과와 같은지 확인) |
+| 검색 정확도 평가 세트(#53) | `ONEULSIK/Resource/Evaluation/EvaluationSet.json`(앱 번들에 넣어 Debug 실기기 평가에서도 읽음) |
+| 평가 실행(시뮬레이터, 가짜 해석기) | `Scripts/run_eval.sh` → `TestReports/YYYY-MM-DD_HHMM_eval.md`(회귀 테스트 합계와 따로, 기대와 달라도 실패로 치지 않음) |
+| 평가 실행(실기기, 기기 안 AI) | Debug 빌드 설정 > 전시 > 평가 세트 실행(식사 기록 저장 없음, 전체 복사). 실행기: `ONEULSIK/Services/MealEvaluation.swift` |
 | 음식 데이터 파일 | `ONEULSIK/Resource/Data/*.json` |
 | 음식 DB | `ONEULSIK/Resource/Data/FoodCatalog.sqlite` |
 
@@ -39,6 +42,18 @@ Git 이슈·브랜치·커밋·PR 규칙은 `Docs/GitWorkflow.md`를 따른다.
   연결된 항목의 종류, 이름, 단위, 분량·열량 범위처럼 앱 규칙이 정하는 결과를 기준으로 적는다.
 - 아직 못 푸는 케이스는 기대값을 그대로 두고 "알려진 실패"로 따로 표시한다.
   케이스의 `note`에 이유를 적고, 보고할 때 새로 생긴 실패와 구분한다.
+
+### 평가 세트(#53)
+
+- 앞으로 검색·분량·영양 결정을 고칠 때 정확도가 나아졌는지 비교하는 기준이다. 고치기 전후로 `Scripts/run_eval.sh`를 돌려
+  요약(맞음 비율, 경로별 개수, 범위 밖·항목 다름 목록)을 비교한다.
+- 기대 결과는 DB 자료·참고표·대표 분량·음식 DB 1인분 중량·공공 자료를 근거로 적고(`basis`), 근거가 약하거나 판단이 갈리면
+  `confidence`를 "검토 필요"로 둔다. 회귀 케이스와 같이 결과를 맞추려고 기대 범위를 넓히지 않는다.
+- 2026-12-07에 "검토 필요" 항목을 사용자 결정으로 모두 "확실"로 확정했다(`basis` 끝 "(2026-12-07 사용자 결정)").
+  이 확정 세트의 결과가 확정 기준선이다.
+- 앞으로 기대값은 결과에 맞춰 바꾸지 않는다. 기준 자체를 바로잡을 때만 바꾸고, 바꾼 이유와 날짜를 그 항목의 `basis`에 남긴다.
+  앱이 아직 못 푸는 해석(예: 곱빼기)은 기대값을 그대로 두고 틀린 결과로 센다.
+- 시뮬레이터 결과는 가짜 해석기 기준이다(분량 추정 없음, AI 영양 추정은 가짜 값이라 "판정 보류"). 실기기 결과와 구분해 적는다.
 
 ## 4. 화면 문구와 저장 문자열
 

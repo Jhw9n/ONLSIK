@@ -165,6 +165,15 @@ struct SettingsView: View {
                     SearchImprovementLogView(onBack: { router.pop(.searchImprovementLog) })
                 }
             }
+
+            #if DEBUG
+            // 검색 정확도 평가 세트를 기기 안 AI로 돌린다(#53). Release 빌드에는 없다.
+            settingsRow(title: "평가 세트 실행") {
+                router.push(.mealEvaluation) {
+                    MealEvaluationView(onBack: { router.pop(.mealEvaluation) })
+                }
+            }
+            #endif
         }
     }
 

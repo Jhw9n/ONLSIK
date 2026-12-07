@@ -16,10 +16,14 @@
    술 표(DrinkReferences.json) 이름·별칭, 포장제품 표 이름·별칭, 대표 분량표(FoodPortion.swift) 이름
 7. 서로 다른 두 이름에서 같은 별칭이 나옴
 남은 별칭은 같은 이름의 자료 중 앱 검색이 남기는 하나(대표 자료 지정 표 > priority > 최신 기준일 > 식품코드,
-g 자료 우선)를 가리킨다. 같은 이름 '음식' 자료(브랜드 없음)가 2건 이상이고 기준 단위(g·mL)가 모두 같으면
-sameNameMedian에 가운데 값(100g·100mL당 열량·탄수화물·단백질·지방)을 적는다(2026-11-27 사용자 결정, #51):
+g 자료 우선)를 가리킨다. 지정 자료와 이름·기준 단위(g·mL)가 같은 '음식' 자료(브랜드 없음)가 2건 이상이면
+sameNameMedian에 가운데 값(100g·100mL당 열량·탄수화물·단백질·지방)을 적는다(2026-11-27 사용자 결정 #51, 2026-12-07 D5):
 100당 열량으로 정렬해 홀수면 가운데 자료, 짝수면 가운데 두 자료의 평균(영양소도 같은 자료로). 앱은 지정 자료의 영양값을
-이 값으로 바꿔 쓴다. 단위가 섞인 이름은 평균 내지 않고(sameNameMedian 없음) `mixed`로 목록을 낸다.
+이 값으로 바꿔 쓴다. g 자료와 mL 자료는 합치지 않고 지정 자료와 같은 단위 자료만 센다. 단위가 섞인 이름은 `mixed`로 목록을 낸다.
+손으로 넣은 참고표 항목도 지정 자료가 브랜드 없는 '음식'이면 같은 규칙으로 sameNameMedian을 넣는다(apply, D5).
+단, 외부 근거(외식 영양성분 자료집 등)에 맞춰 특정 자료를 지정한 항목은 "pinnedReference": true(지정 자료 고정)로 두고
+sameNameMedian을 넣지 않는다(있으면 뺀다, 2026-12-07 사용자 결정). 대표 자료 지정 표(GuideRepresentatives.json)가 지정한 자료를
+가리키는 항목도 같은 이유로 넣지 않는다. 앱 검색 경로도 이 자료들에는 가운데 값을 쓰지 않는다(근거를 남겨 지정한 자료가 우선).
 
 사용법:
   python3 -B Scripts/build_dish_order_aliases.py report          # 개수·예시 출력
@@ -27,8 +31,9 @@ sameNameMedian에 가운데 값(100g·100mL당 열량·탄수화물·단백질·
   python3 -B Scripts/build_dish_order_aliases.py json            # 참고표 항목 형식(JSON)으로 출력
   python3 -B Scripts/build_dish_order_aliases.py apply           # FoodReferences.json 끝에 넣는다(이 스크립트가 넣은 항목은 바꿔 넣음)
   python3 -B Scripts/build_dish_order_aliases.py check           # FoodReferences.json의 생성 항목이 지금 결과와 같은지(다르면 종료 코드 1)
-  python3 -B Scripts/build_dish_order_aliases.py mixed           # 같은 이름 자료가 여러 건인데 g·mL가 섞여 가운데 값을 쓰지 않는 별칭
-  python3 -B Scripts/build_dish_order_aliases.py median <이름>   # DB 이름 하나의 가운데 값(손으로 넣는 항목용)
+  python3 -B Scripts/build_dish_order_aliases.py mixed           # 같은 이름 자료가 g·mL로 섞인 별칭(가운데 값은 지정 자료 단위 안에서만)
+  python3 -B Scripts/build_dish_order_aliases.py split           # 같은 이름 '음식' 자료가 g·mL로 나뉜 이름 전체와 단위별 가운데 값
+  python3 -B Scripts/build_dish_order_aliases.py median <이름> [g|mL]  # DB 이름 하나의 가운데 값
 
 생성 항목은 basisNote가 GENERATED_PREFIX로 시작한다. 앱은 다른 참고표 항목과 똑같이 쓰고, 테스트 L02(참고표 대표 분량 연결)는
 이 항목을 빼고 손으로 넣은 항목만 검사한다(항목이 많아 전체 분석 시간이 크게 늘어서, 2026-11-27 사용자 결정, #51).
@@ -72,8 +77,11 @@ def normalized(value):
     return "".join(character for character in value if character.isalnum())
 
 
-def same_name_median(rows):
-    """같은 이름 자료 묶음의 가운데 값. 2건 미만이면 None, 단위가 섞이면 "mixed"."""
+def same_name_median(rows, unit=None):
+    """같은 이름 자료 묶음의 가운데 값. unit을 주면 그 기준 단위 자료만 센다(D5). 2건 미만이면 None,
+    unit 없이 단위가 섞이면 "mixed"."""
+    if unit is not None:
+        rows = [row for row in rows if row["basis_unit"] == unit]
     if len(rows) < 2:
         return None
     units = {row["basis_unit"] for row in rows}
@@ -192,9 +200,12 @@ def build():
         candidates = sorted(candidates, key=lambda row: (
             row["basis_unit"] != "g", row["id"] not in guides, row["priority"], "".join(chr(0x10FFFF - ord(c)) for c in row["source_date"]), row["id"]))
         chosen = candidates[0]
-        median = same_name_median(by_name[name])
-        if median == "mixed":
-            mixed.append((alias, name, sorted({row["basis_unit"] for row in by_name[name]})))
+        # 대표 자료 지정 표(GuideRepresentatives.json) 자료는 자료집 값에 맞춘 지정 자료라 가운데 값을 넣지 않는다(2026-12-07).
+        median = None if chosen["id"] in guides else same_name_median(by_name[name], chosen["basis_unit"])
+        units = sorted({row["basis_unit"] for row in by_name[name]})
+        if len(units) > 1:
+            mixed.append((alias, name, units))
+        same_unit = sum(row["basis_unit"] == chosen["basis_unit"] for row in by_name[name])
         entry = {
             "name": alias,
             "aliases": [],
@@ -204,8 +215,12 @@ def build():
             "source": chosen["source"],
             "sourceDate": chosen["source_date"],
             "basisNote": f"{GENERATED_PREFIX}: 식약처 음식 DB '{chosen['name']}'(분류 세부)를 사용자가 쓰는 '{alias}'(세부분류)로도 찾는다. "
-                         + (f"같은 이름 자료 {len(by_name[name])}건의 가운데 값(두 건이면 평균)을 쓴다." if isinstance(median, dict)
-                            else f"같은 이름 자료 {len(by_name[name])}건이 g·mL로 섞여 앱 검색이 남기는 자료 하나를 쓴다." if median == "mixed"
+                         + (f"같은 이름 자료 {len(by_name[name])}건 중 대표 자료 지정 표(자료집 값에 맞춘 자료)가 지정한 자료라 가운데 값을 쓰지 않는다."
+                            if chosen["id"] in guides and len(by_name[name]) > 1
+                            else f"같은 이름 자료 {len(by_name[name])}건의 가운데 값(두 건이면 평균)을 쓴다." if isinstance(median, dict) and len(units) == 1
+                            else f"같은 이름 자료 {len(by_name[name])}건이 g·mL로 나뉘어 {chosen['basis_unit']} 자료 {same_unit}건의 가운데 값(두 건이면 평균)을 쓴다."
+                            if isinstance(median, dict)
+                            else f"같은 이름 자료 {len(by_name[name])}건이 g·mL로 나뉘어 {chosen['basis_unit']} 자료 1건을 쓴다." if len(units) > 1
                             else "같은 이름 자료 1건."),
         }
         if isinstance(median, dict):
@@ -234,6 +249,77 @@ def manual_text():
     return raw[:index] + "\n]\n", manual
 
 
+def with_manual_medians(raw):
+    """손으로 넣은 참고표 항목에 sameNameMedian을 넣거나 고친 원문(D5). 지정 자료가 브랜드 없는 '음식'이고 이름·단위가 같은
+    자료가 2건 이상인 항목만. 항목 모양(들여쓰기·필드 순서)은 그대로 두고 sameNameMedian 필드만 끝에 둔다."""
+    database = sqlite3.connect(f"file:{DATA / 'FoodCatalog.sqlite'}?mode=ro", uri=True)
+    database.row_factory = sqlite3.Row
+    lines = raw.split("\n")
+    blocks, start = [], None
+    for index, line in enumerate(lines):
+        if line == "  {":
+            start = index
+        elif line in ("  }", "  },") and start is not None:
+            blocks.append((start, index))
+            start = None
+    changed = []
+    for start, end in reversed(blocks):
+        entry = json.loads("\n".join(lines[start:end]) + "\n  }")
+        if entry.get("basisNote", "").startswith(GENERATED_PREFIX):
+            continue
+        row = database.execute("SELECT * FROM foods WHERE id = ?", (entry["referenceID"],)).fetchone()
+        median = None
+        # 지정 자료 고정(pinnedReference, 2026-12-07 사용자 결정): 외부 근거에 맞춰 일부러 지정한 자료라 가운데 값을 넣지 않는다.
+        if (row is not None and row["brand"] == "" and row["category"] == "음식" and entry.get("pinnedReference") is not True
+                and row["id"] not in guide_ids()):
+            same = database.execute("SELECT * FROM foods WHERE category = '음식' AND brand = '' AND name = ?", (row["name"],)).fetchall()
+            median = same_name_median(same, row["basis_unit"])
+        if entry.get("sameNameMedian") == median:
+            continue
+        body = {key: value for key, value in entry.items() if key != "sameNameMedian"}
+        if median is not None:
+            body["sameNameMedian"] = median
+        text = json.dumps(body, ensure_ascii=False, indent=2).split("\n")
+        # 기존 필드 줄은 그대로 두고 sameNameMedian 줄만 다시 쓴다.
+        kept = lines[start + 1:end]
+        if "sameNameMedian" in entry:
+            cut = next(i for i, line in enumerate(kept) if line.startswith('    "sameNameMedian"'))
+            kept = kept[:cut]
+            kept[-1] = kept[-1].rstrip(",")
+        if median is not None:
+            kept[-1] += ","
+            rendered_median = json.dumps({"sameNameMedian": median}, ensure_ascii=False, indent=2).split("\n")[1:-1]
+            kept += ["  " + line for line in rendered_median]
+        lines[start + 1:end] = kept
+        changed.append(entry["name"])
+    return "\n".join(lines), sorted(changed)
+
+
+def split_names():
+    """같은 이름 '음식' 자료(브랜드 없음)가 g·mL로 나뉜 이름과 단위별 가운데 값(합치지 않음, 보고용)."""
+    database = sqlite3.connect(f"file:{DATA / 'FoodCatalog.sqlite'}?mode=ro", uri=True)
+    database.row_factory = sqlite3.Row
+    rows = database.execute("SELECT * FROM foods WHERE category = '음식' AND brand = ''").fetchall()
+    by_name = {}
+    for row in rows:
+        by_name.setdefault(row["name"], []).append(row)
+    result = []
+    for name, items in sorted(by_name.items()):
+        if len({row["basis_unit"] for row in items}) < 2:
+            continue
+
+        def middle(unit):
+            group = [row for row in items if row["basis_unit"] == unit]
+            value = same_name_median(group)
+            return (len(group), value["calories"] if isinstance(value, dict) else group[0]["calories"])
+
+        ordered = sorted(items, key=lambda row: (row["calories"], row["id"]))
+        half = len(ordered) // 2
+        picked = ordered[half:half + 1] if len(ordered) % 2 else ordered[half - 1:half + 1]
+        result.append((name, middle("g"), middle("mL"), round(sum(row["calories"] for row in picked) / len(picked), 4)))
+    return result
+
+
 def main(argv):
     accepted, excluded, record_count, name_count, mixed = build()
     command = argv[1] if len(argv) > 1 else "report"
@@ -241,11 +327,15 @@ def main(argv):
         for alias, name, units in mixed:
             print(f"{alias}\t{name}\t{'/'.join(units)}")
         return 0
+    if command == "split":
+        for name, (g_count, g_value), (ml_count, ml_value), merged in split_names():
+            print(f"{name}\tg {g_count}건 {g_value}\tmL {ml_count}건 {ml_value}\t합치면 {merged}")
+        return 0
     if command == "median":
         database = sqlite3.connect(f"file:{DATA / 'FoodCatalog.sqlite'}?mode=ro", uri=True)
         database.row_factory = sqlite3.Row
         rows = database.execute("SELECT * FROM foods WHERE category = '음식' AND brand = '' AND name = ?", (argv[2],)).fetchall()
-        print(json.dumps(same_name_median(rows), ensure_ascii=False))
+        print(json.dumps(same_name_median(rows, argv[3] if len(argv) > 3 else None), ensure_ascii=False))
         return 0
     if command == "json":
         print(json.dumps(accepted, ensure_ascii=False, indent=2))
@@ -256,6 +346,7 @@ def main(argv):
         return 0
     if command in ("apply", "check"):
         manual_raw, manual = manual_text()
+        manual_raw, changed = with_manual_medians(manual_raw)
         text = manual_raw[:-len("\n]\n")] + ",\n" + rendered(accepted) + "\n]\n"
         if command == "check":
             same = REFERENCES.read_text() == text
@@ -264,6 +355,7 @@ def main(argv):
         json.loads(text)
         REFERENCES.write_text(text)
         print(f"참고표 손으로 넣은 항목 {len(manual)}개 + 어순 별칭 {len(accepted)}개 = {len(manual) + len(accepted)}개")
+        print(f"손으로 넣은 항목 가운데 값 넣음·고침 {len(changed)}개: {', '.join(changed)}")
         return 0
     one_space = len(accepted) + len(excluded)
     print(f"브랜드 없는 '음식' 자료 {record_count}건, 고유 이름 {name_count}개, 띄어쓰기 하나인 이름 {one_space}개")

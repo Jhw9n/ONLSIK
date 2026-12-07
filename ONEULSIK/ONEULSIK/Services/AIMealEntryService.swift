@@ -540,8 +540,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
         // 업체명·브랜드 없는 입력에 이름이 같은 제품이 2개 이상이면 묻지 않고 가운데 제품을 쓴다(2026-11-24, #41 사용자 결정).
         // 실기기에서 아이스티처럼 선택지 이름이 모두 같아 방문자가 구분할 수 없었다. 분량을 정하는 방식은 그대로다.
         if input.brand.isEmpty, let median = Self.medianSameNameProduct(foods, name: searchName(foodName(of: input))) {
-            let food = Self.autoSelectedProduct(median.food, input: input)
-            MealDebugLog.log("같은 이름 제품 \(median.count)개 → 묻지 않고 가운데 제품: \(food.id) \(median.food.name) · \(median.food.brand)")
+            let food = Self.autoSelectedProduct(median.food, input: input, pairedWith: median.pair)
+            MealDebugLog.log("같은 이름 제품 \(median.count)개 → 묻지 않고 가운데 제품: \(food.id) \(median.food.name) · \(median.food.brand)"
+                + (median.pair.map { " + \($0.id) \($0.name) · \($0.brand) 평균 \(Self.amountText(food.nutrition.calories))kcal" } ?? ""))
             return try await resolveSelection(MealFoodSelection(input: input, food: food, isProductConfirmed: true),
                 items: items, remaining: remaining)
         }
@@ -564,22 +565,38 @@ final class AIMealEntryService: MealEntryAnalyzing {
     }
 
     /// 이름이 입력과 같은 가공식품이 2개 이상일 때의 가운데 제품(#41). 같은 이름 제품 중 많은 단위(g 또는 mL, 같으면 g) 묶음을
-    /// 100g(mL)당 열량으로 정렬해 가운데를 고른다. 짝수면 가운데 둘 중 열량이 낮은 쪽. 같은 열량은 식품코드 순.
+    /// 100g(mL)당 열량으로 정렬해 가운데를 고른다. 짝수면 가운데 두 제품의 평균 영양값(D5, 기록은 낮은 쪽 제품). 같은 열량은 식품코드 순.
     /// 포장제품 표(PackagedFoodReferences.json) 항목은 이미 확인된 제품이라 이 규칙에서 뺀다.
     /// 업체명 없이 입력했는데 질문 없이 앱이 고른 제품(#41 E 같은 이름 제품의 가운데, #41 2차 E 한 업체 제품 묶음)의 기록용 자료(#47).
     /// 기록 이름(카드·저장 foodName)은 입력한 음식 이름으로 하고 업체명은 빼서, 업체명은 저장 출처
     /// "{출처} · {업체명} {제품명} 영양값 기준"에만 남긴다. 식품코드·영양값·분량 정보·분류는 그대로다.
     /// 사용자가 업체명·제품명을 적었거나 질문에서 제품을 고른 경우에는 쓰지 않는다(지금처럼 제품 이름 · 업체명).
-    static func autoSelectedProduct(_ food: FoodCatalogItem, input: MealFoodInput) -> FoodCatalogItem {
+    /// pairedWith: 같은 이름 제품이 짝수 개라 가운데 두 제품의 평균을 쓸 때(D5) 다른 한 제품. 기록은 실제 제품 하나(열량이 낮은 쪽)의
+    /// 식품코드·분량 정보를 쓰고, 영양값만 두 제품의 100당 값 평균을 그 제품 기준량으로 환산한 값이다. 저장 출처는
+    /// "{출처} · {업체명} {제품명}·{업체명} {제품명} 평균 영양값 기준"으로 두 제품을 모두 적는다.
+    static func autoSelectedProduct(_ food: FoodCatalogItem, input: MealFoodInput, pairedWith pair: FoodCatalogItem? = nil) -> FoodCatalogItem {
+        func label(_ item: FoodCatalogItem) -> String { [item.brand, item.name].filter { !$0.isEmpty }.joined(separator: " ") }
+        var nutrition = food.nutrition
+        var basis = "\(label(food)) 영양값 기준"
+        if let pair, pair.baseAmount > 0, food.baseAmount > 0 {
+            let left = food.nutrition(for: 1 / food.baseAmount), right = pair.nutrition(for: 1 / pair.baseAmount)
+            nutrition = NutritionValues(calories: (left.calories + right.calories) / 2 * food.baseAmount,
+                carbohydrateGrams: (left.carbohydrateGrams + right.carbohydrateGrams) / 2 * food.baseAmount,
+                proteinGrams: (left.proteinGrams + right.proteinGrams) / 2 * food.baseAmount,
+                fatGrams: (left.fatGrams + right.fatGrams) / 2 * food.baseAmount)
+            basis = "\(label(food))·\(label(pair)) 평균 영양값 기준"
+        }
         var named = FoodCatalogItem(id: food.id, name: input.name, servingUnit: food.servingUnit, servingGrams: food.servingGrams,
-            nutrition: food.nutrition, servingMilliliters: food.servingMilliliters, brand: "",
-            source: "\(food.source) · \([food.brand, food.name].filter { !$0.isEmpty }.joined(separator: " ")) 영양값 기준",
+            nutrition: nutrition, servingMilliliters: food.servingMilliliters, brand: "",
+            source: "\(food.source) · \(basis)",
             sourceDate: food.sourceDate, category: food.category, packageAmount: food.packageAmount, categoryCode: food.categoryCode)
         named.referencePortionUnit = food.referencePortionUnit
         return named
     }
 
-    static func medianSameNameProduct(_ foods: [FoodCatalogItem], name: String) -> (food: FoodCatalogItem, count: Int)? {
+    /// 같은 이름 제품의 가운데(D5, 2026-12-07 사용자 결정): 묶음이 짝수 개면 가운데 두 제품의 평균을 쓴다. food는 둘 중 열량이 낮은
+    /// 제품(기록할 실제 제품), pair는 다른 한 제품. 홀수 개면 pair가 없다.
+    static func medianSameNameProduct(_ foods: [FoodCatalogItem], name: String) -> (food: FoodCatalogItem, count: Int, pair: FoodCatalogItem?)? {
         let key = FoodReferenceCatalog.normalized(name)
         return medianProduct(foods) { FoodReferenceCatalog.normalized($0.name) == key }
     }
@@ -605,7 +622,8 @@ final class AIMealEntryService: MealEntryAnalyzing {
         }
         let brands = Set(line.map { companyKey($0.brand) })
         guard brands.count == 1, brands.first?.isEmpty == false else { return nil }
-        return medianProduct(line) { _ in true }
+        // 이름이 서로 다른 제품 묶음이라 같은 이름 자료의 평균 규칙(D5)은 쓰지 않고 지금처럼 가운데 둘 중 낮은 쪽 제품이다.
+        return medianProduct(line) { _ in true }.map { ($0.food, $0.count) }
     }
 
     /// 업체 표기 비교용 키: 법인 표기와 띄어쓰기·기호를 뗀다(예: "오뚜기라면(주)" = "오뚜기라면 주식회사").
@@ -617,9 +635,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
         return FoodReferenceCatalog.normalized(text)
     }
 
-    /// 제품 묶음의 가운데 제품: 많은 단위(g 또는 mL, 같으면 g) 묶음을 100당 열량으로 정렬해 가운데. 짝수면 낮은 쪽, 같은 열량은 식품코드 순.
-    /// 포장제품 표(PackagedFoodReferences.json) 항목은 이미 확인된 제품이라 뺀다.
-    private static func medianProduct(_ foods: [FoodCatalogItem], where matches: (FoodCatalogItem) -> Bool) -> (food: FoodCatalogItem, count: Int)? {
+    /// 제품 묶음의 가운데 제품: 많은 단위(g 또는 mL, 같으면 g) 묶음을 100당 열량으로 정렬해 가운데. 짝수면 가운데 둘 중 낮은 쪽(food)과
+    /// 높은 쪽(pair), 홀수면 pair 없음. 같은 열량은 식품코드 순. 포장제품 표(PackagedFoodReferences.json) 항목은 이미 확인된 제품이라 뺀다.
+    private static func medianProduct(_ foods: [FoodCatalogItem], where matches: (FoodCatalogItem) -> Bool) -> (food: FoodCatalogItem, count: Int, pair: FoodCatalogItem?)? {
         var seen = Set<String>()
         let same = foods.filter { food in
             food.category == "가공식품" && PackagedFoodCatalog.entry(id: food.id) == nil
@@ -633,7 +651,8 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 return a == b ? left.id < right.id : a < b
             }
         guard !group.isEmpty else { return nil }
-        return (group[(group.count - 1) / 2], same.count)
+        let lower = (group.count - 1) / 2
+        return (group[lower], same.count, group.count % 2 == 0 ? group[lower + 1] : nil)
     }
 
     /// 후보 카드의 분량 표시. 제품 총중량을 알면 "1개 120g · 약 500kcal", 모르면 영양 기준량.
