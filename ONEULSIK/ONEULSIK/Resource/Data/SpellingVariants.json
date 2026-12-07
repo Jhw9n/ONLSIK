@@ -11,6 +11,7 @@
     { "standard": "짜장", "variants": ["자장"] },
     { "standard": "돈가스", "variants": ["돈까스"] },
     { "standard": "쌀밥", "variants": ["흰쌀밥"] },
-    { "standard": "찌개", "variants": ["찌게", "찌기"] }
+    { "standard": "찌개", "variants": ["찌게", "찌기"] },
+    { "standard": "만두국", "variants": ["만둣국"], "basisNote": "2026-12-07(#55, 평가 세트 3a): 사이시옷 표기 만둣국(표준어)과 음식 DB 표기 만두국은 같은 음식. 식약처 「외식 영양성분 자료집」 제1권(2012, https://www.foodsafetykorea.go.kr/upload/mkisna/2012.pdf) 10쪽 만둣국 700g 434kcal(100g당 62kcal) = 음식 DB 만두국(D303-151000000-0001, 100g당 62kcal, 1인분 700g)." }
   ]
 }
