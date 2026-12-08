@@ -27,7 +27,7 @@ struct MealFoodInput: Codable {
             && Self.units.contains(unit) && brand.count <= 60 && details.count <= 200
     }
 
-    static let units: Set<String> = ["인분", "개", "줄", "공기", "그릇", "접시", "컵", "잔", "병", "캔", "조각", "봉", "팩", "숟가락", "큰술", "작은술", "국자", "종지", "마리", "소량", "g", "mL"]
+    static let units: Set<String> = ["인분", "개", "줄", "공기", "그릇", "접시", "컵", "잔", "병", "캔", "조각", "봉", "팩", "숟가락", "큰술", "작은술", "국자", "종지", "마리", "꼬치", "소량", "g", "mL"]
 }
 
 struct MealFoodSelection {
@@ -802,6 +802,21 @@ final class AIMealEntryService: MealEntryAnalyzing {
             item.quantityNote = Self.baseAmountNote(base: base, unit: food.amountUnit, assumedQuantity: true)
             return try await resolve(remaining, items: items + [item])
         }
+        if selection.input.unit == "인분", !selection.input.omittedQuantity, !selection.input.omittedUnit, !selection.input.hasConfirmedPortion,
+           selection.input.quantity > 0, selection.input.quantity <= 10 {
+            // 원문에 인분 수량이 있으면("0.5인분") 묻지 않고 영양 기준량 × 그 수량으로 기록한다(#57). 평가 세트 E106
+            // "양념소갈비 0.5인분"이 이 질문으로 넘어가 적은 0.5인분이 반영되지 않았다.
+            let quantity = selection.input.quantity
+            MealDebugLog.log("대체 분량: 원문 \(Self.amountText(quantity))인분 → 질문 없이 영양 기준량 \(Self.amountText(base))\(food.amountUnit) × \(Self.amountText(quantity))")
+            let input = MealFoodInput(name: selection.input.name, sourceText: selection.input.sourceText,
+                quantity: base * quantity, unit: food.amountUnit, brand: selection.input.brand, details: selection.input.details,
+                isSideDish: selection.input.isSideDish, hasConfirmedPortion: true)
+            stage = "기록 계산"
+            var item = try await makeItem(MealFoodSelection(input: input, food: food, isSimilar: selection.isSimilar,
+                isProductConfirmed: selection.isProductConfirmed))
+            item.quantityNote = Self.baseAmountNote(base: base, unit: food.amountUnit, assumedQuantity: false)
+            return try await resolve(remaining, items: items + [item])
+        }
         MealDebugLog.log("대체 분량: 1인분 선택 질문(영양 기준량 \(Self.amountText(base))\(food.amountUnit))")
         return .question(MealEntryQuestion(
             title: "‘\(selection.input.name)’을 얼마나 드셨나요?",
@@ -1065,11 +1080,28 @@ final class AIMealEntryService: MealEntryAnalyzing {
             // 이름이 입력으로 시작하는 한 업체의 제품 묶음이 있으면 비슷한 일반 음식보다 먼저 가운데 제품을 쓴다(2026-11-24, #41 2차 E).
             // 실기기에서 "진라면"이 일반 음식 "라면"(국물 포함)으로 가서 150g 123kcal가 됐다. 같은 이름 제품이 있으면 기존 흐름을 따른다.
             if exact.isEmpty, !prefersProducts, input.brand.isEmpty, input.details.isEmpty, productMatches.isEmpty,
-               let line = Self.productLine(usableCandidates(from: results, input: input), name: query) {
+               let line = Self.productLine(usableCandidates(from: results, input: input), name: query),
+               // 원료 분류 제품(#57)이면 쓰지 않는다. 묶음 판정(업체가 하나인지)은 원료 제품을 빼기 전 전체로 해서,
+               // 원료를 빼고 남은 다른 제품(예: "라멘" → 과자 "라멘땅콩")이 한 업체 묶음이 되지 않게 한다.
+               !ExcludedProductCategoryCatalog.excludes(line.food, inputName: input.name) {
                 let food = Self.autoSelectedProduct(line.food, input: input)
                 MealDebugLog.log("이름이 입력으로 시작하는 한 업체 제품 \(line.count)개 → 비슷한 음식 질문 없이 가운데 제품: \(food.id) \(line.food.name) · \(line.food.brand)")
                 return try await resolveSelection(MealFoodSelection(input: input, food: food, isProductConfirmed: true),
                     items: items, remaining: remaining)
+            }
+            // 수식어를 뗀 이름의 일반 '음식' 자료가 있으면 같은 이름 업체 제품보다 그 일반 자료를 쓴다(#57).
+            // 평가 세트에서 "양념소갈비 0.5인분"이 같은 이름 양념육 제품(포장 무게 없음)으로 가서 수량 질문이 나왔다.
+            // 조건: 같은 이름 업체 제품이 있고(원료 제외 전), 수식어(FoodModifiers.json)를 뗀 이름으로 찾은 일반 음식이
+            // 우선 순위(뗀 이름과 같음·우선 끝말·원재료 상태) 안에 있다. 질문 화면은 기존 비슷한 음식 질문 그대로다.
+            if exact.isEmpty, !prefersProducts, !needsSauce, input.brand.isEmpty, input.details.isEmpty,
+               !productCandidates(from: results, input: input, excludingRawMaterials: false).isEmpty,
+               let stripped = FoodModifierCatalog.stripped(input.name) {
+                let general = compatible.filter { $0.category == "음식" && $0.brand.isEmpty && stripped.rank($0) < 20 }
+                if let first = general.first {
+                    MealDebugLog.log("같은 이름 업체 제품보다 수식어를 뗀 일반 음식 우선: \(input.name) → \(first.id) \(first.name)")
+                    return similarFoodQuestion(general, input: input, items: items, remaining: remaining,
+                        explanation: stripped.displayText(for: first))
+                }
             }
             let sauces = needsSauce ? sauceCandidates(compatible) : []
             if !sauces.isEmpty {
@@ -1520,12 +1552,15 @@ final class AIMealEntryService: MealEntryAnalyzing {
         FoodReferenceCatalog.entry(for: name) ?? FoodModifierCatalog.stripped(name).flatMap { FoodReferenceCatalog.entry(for: $0.base) }
     }
 
-    private func productCandidates(from results: [FoodCatalogItem], input: MealFoodInput) -> [FoodCatalogItem] {
+    /// excludingRawMaterials: 브랜드 없고 제품을 가리키지 않는 입력에서 원료 분류(ExcludedProductCategories.json) 제품을 뺀다(#57, D3).
+    private func productCandidates(from results: [FoodCatalogItem], input: MealFoodInput, excludingRawMaterials: Bool = true) -> [FoodCatalogItem] {
         let name = searchName(foodName(of: input))
         let query = normalized(name)
         guard !query.isEmpty else { return [] }
+        let excludes = excludingRawMaterials && input.brand.isEmpty && !prefersProducts(input)
         let products = usableCandidates(from: results, input: input).filter {
             $0.category == "가공식품" && normalized($0.name).contains(query)
+                && !(excludes && ExcludedProductCategoryCatalog.excludes($0, inputName: input.name))
         }
         // 브랜드 없는 입력은 이름이 같은 제품만 후보로 둔다(2026-11-23, #37). 이름을 포함만 하는 제품
         // (예: 와인 → 와인 숙성 명란, 텐동 → 텐동소스)은 다른 음식이라 뺀다. 제품을 가리키는 입력(봉·팩·컵라면 등)은
@@ -1715,6 +1750,14 @@ final class AIMealEntryService: MealEntryAnalyzing {
             count = input.quantity
             unit = input.unit
             origin = .estimated
+        } else if let piece = pieceWeight(input, food: food) {
+            // 개수 단위 개당 무게(PieceWeights.json, #57 D2). 대표 분량·참고표 분량이 없는 g 기준 일반 음식에만 쓴다.
+            // 순서: 개당 무게 데이터 → 단품 제품 포장 무게(가공식품 packageItem) → AI 분량 추정
+            basis = piece.grams
+            count = input.quantity
+            unit = input.unit
+            origin = .representative
+            portionNote = piece.displayText
         } else if DishServing.units.contains(input.unit), let serving = DishServing.serving(for: food),
                   MealPortionEstimate(amountPerUnit: serving.amount, amountUnit: serving.unit).isPlausible(for: input.unit, foodName: input.name) {
             // 대표 분량이 없는 일반 음식은 모델 분량 추정 전에 식약처 음식 DB의 1인분 중량을 1인분·1그릇으로 쓴다(#43, 개는 제외).
@@ -1762,6 +1805,13 @@ final class AIMealEntryService: MealEntryAnalyzing {
         return item
     }
 
+    /// 개수 단위 입력의 개당 무게(PieceWeights.json, #57). 브랜드 없는 g 기준 일반 음식(가공식품 제외)에만 쓴다.
+    private func pieceWeight(_ input: MealFoodInput, food: FoodCatalogItem) -> PieceWeight? {
+        guard input.brand.isEmpty, food.brand.isEmpty, food.category != "가공식품", food.amountUnit == "g",
+              !["g", "mL", "소량", "종지"].contains(input.unit) else { return nil }
+        return PieceWeightCatalog.entry(forName: input.name, foodName: food.name, unit: input.unit)
+    }
+
     /// 단위나 수량을 적지 않은 입력의 단위를 정한다.
     /// - 포장제품: 개(제품 1개)
     /// - 대표 분량이 있는 음식: 대표 분량 단위(예: 김밥 → 줄, 쌀밥 → 공기)
@@ -1792,6 +1842,11 @@ final class AIMealEntryService: MealEntryAnalyzing {
             if let unit = reference.estimatedPortions?.keys.sorted().first(where: { reference.estimatedAmount(for: $0, food: food) != nil }) {
                 return input.withUnit(unit)
             }
+        }
+        // 개당 무게 표(PieceWeights.json, #57)에 있는 음식은 그 단위(예: 닭꼬치 → 꼬치)
+        if input.brand.isEmpty, food.brand.isEmpty, food.category != "가공식품", food.amountUnit == "g",
+           let piece = PieceWeightCatalog.entry(forName: input.name, foodName: food.name) {
+            return input.withUnit(piece.unit)
         }
         // 수량을 적지 않았고 대표 분량도 없으면 묻지 않고 1인분으로 가정해 AI 분량 추정으로 간다(#41 2차 B).
         // 추정이 안 되면 대체 분량(portionFallback)으로 기록한다.

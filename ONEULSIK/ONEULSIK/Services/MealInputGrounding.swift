@@ -60,7 +60,7 @@ enum MealFoodNames {
 }
 
 enum MealInputGrounding {
-    private static let amountPattern = #"(?i)(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:[.,]\d+)?|하나|다섯|여섯|일곱|여덟|아홉|한|두|둘|세|셋|네|넷|열|반)\s*(밀리리터|킬로그램|숟가락|숟갈|수저|그램|리터|봉지|인분|그릇|접시|공기|조각|큰술|작은술|국자|종지|마리|mL|kg|g|L|개|줄|컵|잔|병|캔|봉|팩)(?:\s*(반))?"#
+    private static let amountPattern = #"(?i)(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:[.,]\d+)?|하나|다섯|여섯|일곱|여덟|아홉|한|두|둘|세|셋|네|넷|열|반)\s*(밀리리터|킬로그램|숟가락|숟갈|수저|그램|리터|봉지|인분|그릇|접시|공기|조각|큰술|작은술|국자|종지|마리|꼬치|mL|kg|g|L|개|줄|컵|잔|병|캔|봉|팩)(?:\s*(반))?"#
 
     /// 단위 없이 이름 뒤에 오는 개수(예: "김밥 하나", "만두 둘")
     private static let standaloneCountPattern = #"(?:하나|둘|셋|넷|다섯|여섯|일곱|여덟|아홉|열)"#
@@ -176,7 +176,14 @@ enum MealInputGrounding {
             let name = String(text[ranges[index]])
             let isRice = MealFoodNames.canonical(name) == "쌀밥"
             let count = amount == nil ? standaloneCount(in: suffix) : nil
-            let unit = amount?.unit ?? (isSmall ? "소량" : (isRice ? "공기" : "인분"))
+            var unit = amount?.unit ?? (isSmall ? "소량" : (isRice ? "공기" : "인분"))
+            // 꼬치 음식의 "개"는 꼬치 1개로 본다(#57, 예: "양꼬치 2개" = 2꼬치).
+            if unit == "개", normalized(name).hasSuffix("꼬치") { unit = "꼬치" }
+            // 곱빼기(LargeServings.json, #57): 양을 적지 않은 면·밥 요리만 1.5인분. 다른 음식은 지금처럼.
+            if amount == nil, count == nil, !isSmall, !isHalf,
+               let multiplier = LargeServingCatalog.multiplier(in: suffix + prefix, foodName: name) {
+                return MealFoodInput(name: name, sourceText: source, quantity: multiplier, unit: "인분", brand: input.brand)
+            }
             return MealFoodInput(
                 name: name, sourceText: source,
                 quantity: amount?.quantity ?? count ?? (isHalf ? 0.5 : 1),
@@ -259,6 +266,11 @@ enum MealInputGrounding {
     /// 숫자+단위(예: "김밥 1줄")와 단위 없는 양(예: "된장찌개 절반", "공기밥 하나", "김치 조금")을 모두 뗀다.
     /// 떼어낸 양은 원문에서 다시 읽는다(ground).
     private static func foodName(_ name: String) -> String {
+        // 끝에 붙은 곱빼기 같은 말(LargeServings.json)도 뗀다. 배수는 원문에서 다시 읽는다.
+        for word in LargeServingCatalog.words where name.hasSuffix(word) {
+            let stripped = String(name.dropLast(word.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+            if stripped.count >= 2 { return foodName(stripped) }
+        }
         let trailing = #"\s+(?:"# + standaloneCountPattern + #"|절반|반|조금|약간)\s*(?:정도)?\s*$"#
         if let range = name.range(of: trailing, options: .regularExpression), range.lowerBound != name.startIndex {
             let stripped = name[..<range.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
