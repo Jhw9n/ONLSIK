@@ -151,13 +151,15 @@
     "name": "소불고기",
     "aliases": [
       "소고기불고기",
-      "불고기 소고기"
+      "불고기 소고기",
+      "불고기"
     ],
     "referenceID": "D108-386000000-0001",
     "referenceName": "소불고기",
     "amountUnit": "g",
     "source": "식품의약품안전처",
     "sourceDate": "2026-08-28",
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 고기 종류 없이 적은 '불고기'는 소불고기로 본다(대표 자료 지정, 별칭). 식약처 「외식 영양성분 자료집」 제2권(2013, https://www.foodsafetykorea.go.kr/upload/mkisna/2013.pdf) 20쪽(자료집 쪽 번호) 소불고기 1중간접시 200g 177kcal(100g당 88kcal)는 음식 DB 소불고기(100g당 170·186kcal, 가운데 값 178kcal)보다 낮다. 영양값은 음식 DB를 쓰고 차이만 적는다.",
     "sameNameMedian": {
       "count": 2,
       "unit": "g",
@@ -303,7 +305,9 @@
     "referenceName": "돈가스",
     "amountUnit": "g",
     "source": "식품의약품안전처",
-    "sourceDate": "2026-08-28"
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": { "인분": 200 },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 1인분 200g은 식약처 「외식 영양성분 자료집」 제2권(2013, https://www.foodsafetykorea.go.kr/upload/mkisna/2013.pdf) 216쪽(자료집 쪽 번호) 등심돈가스 1인분 200g 624kcal(대표 분량표 등심돈가스 200g과 같음). 영양값은 지금처럼 음식 DB 돈가스(100g당 280kcal)."
   },
   {
     "name": "치즈돈가스",
@@ -969,6 +973,176 @@
         "D705-214000000-0001"
       ]
     }
+  },
+  {
+    "name": "돼지국밥",
+    "aliases": [],
+    "referenceID": "D301-004140000-0001",
+    "referenceName": "국밥 돼지고기",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 800,
+      "그릇": 800
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 돼지국밥은 식약처 음식 DB '국밥 돼지고기'와 같은 음식(별칭). 외식 자료집에는 돼지국밥 항목이 없어 영양값은 음식 DB(100g당 76kcal)를 쓴다. 음식 DB 1인분 중량 1,200g은 앱의 1인분 상한(1,000g 미만)에 걸려 쓰이지 않으므로, 같은 국밥류인 식약처 「외식 영양성분 자료집」 제1권(2012, https://www.foodsafetykorea.go.kr/upload/mkisna/2012.pdf, SHA-256 45d3380c1ebc9836d5454dcb0d07a041d037417a4f90a6b0783c9c59626ffa5d) 18쪽 소머리국밥 1인분 800g의 무게를 1인분·1그릇으로 빌려 쓴다(돼지국밥 자체의 자료집 값은 없음)."
+  },
+  {
+    "name": "뼈해장국",
+    "aliases": [
+      "뼈다귀해장국"
+    ],
+    "referenceID": "D305-256210000-0001",
+    "referenceName": "해장국 뼈다귀",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 800,
+      "그릇": 800
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 뼈해장국은 음식 DB '해장국 뼈다귀'와 같은 음식(별칭). 식약처 「외식 영양성분 자료집」 제5권(2017, https://www.foodsafetykorea.go.kr/upload/mkisna/2017.pdf, SHA-256 4ae656a0cca423409f0c00987d94731c5ecbd363edd142b922a17f8f3e422052) 26쪽 뼈다귀해장국 대접(대) 1,000g 714kcal(100g당 71.4kcal)와 100g당 열량이 같은 자료(D305, 100g당 71kcal)를 지정하고 고정한다(pinnedReference, 같은 이름 D105 100g당 26kcal와의 가운데 값을 쓰지 않음). 자료집 1그릇 1,000g과 음식 DB(D305) 1인분 중량 1,000g은 앱의 1인분 상한(1,000g 미만)에 걸려 쓰이지 않으므로, 1인분·1그릇은 같은 이름 음식 DB 자료 '해장국 뼈다귀'(D105-256210000-0001)의 1인분 중량 800g을 쓴다.",
+    "pinnedReference": true
+  },
+  {
+    "name": "제육덮밥",
+    "aliases": [],
+    "referenceID": "D101-010150000-0001",
+    "referenceName": "덮밥 돼지고기(제육)",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 제육덮밥은 음식 DB '덮밥 돼지고기(제육)'과 같은 음식(별칭). 분량은 대표 분량표 1인분 500g 그대로. 참고: 식약처 「외식 영양성분 자료집」 제1권(2012, https://www.foodsafetykorea.go.kr/upload/mkisna/2012.pdf, SHA-256 45d3380c1ebc9836d5454dcb0d07a041d037417a4f90a6b0783c9c59626ffa5d) 118쪽 제육덮밥 500g 782kcal(100g당 156kcal)로 음식 DB(100g당 202kcal)보다 낮다. 영양값은 바꾸지 않고 차이만 적는다."
+  },
+  {
+    "name": "불고기덮밥",
+    "aliases": [],
+    "referenceID": "D101-010240000-0001",
+    "referenceName": "덮밥 불고기",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 불고기덮밥은 음식 DB '덮밥 불고기'와 같은 음식(별칭). 분량은 대표 분량표 1인분 500g 그대로. 참고: 식약처 「외식 영양성분 자료집」 제1권(2012, https://www.foodsafetykorea.go.kr/upload/mkisna/2012.pdf, SHA-256 45d3380c1ebc9836d5454dcb0d07a041d037417a4f90a6b0783c9c59626ffa5d) 112쪽 불고기덮밥 500g 669kcal(100g당 134kcal)로 음식 DB(100g당 182kcal)보다 낮다. 영양값은 바꾸지 않고 차이만 적는다."
+  },
+  {
+    "name": "치즈버거",
+    "aliases": [],
+    "referenceID": "D302-123320000-0001",
+    "referenceName": "햄버거 치즈",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 200
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 치즈버거는 음식 DB '햄버거 치즈'와 같은 음식(별칭, 100g당 284kcal). 이 자료에는 1인분 중량이 없어 같은 종류 음식인 식약처 「외식 영양성분 자료집」 제5권(2017, https://www.foodsafetykorea.go.kr/upload/mkisna/2017.pdf, SHA-256 4ae656a0cca423409f0c00987d94731c5ecbd363edd142b922a17f8f3e422052) 98쪽 햄버거 1개 200g 482kcal의 무게를 1인분 200g으로 빌려 쓴다(치즈버거 자체의 자료집 값은 없음)."
+  },
+  {
+    "name": "통닭",
+    "aliases": [
+      "옛날통닭"
+    ],
+    "referenceID": "D312-549000000-0001",
+    "referenceName": "닭튀김",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "마리": 500
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 통닭·옛날통닭은 통째로 튀긴 닭이라 음식 DB '닭튀김'(100g당 301kcal)과 같은 음식(별칭). 식약처 「외식 영양성분 자료집」 제5권(2017, https://www.foodsafetykorea.go.kr/upload/mkisna/2017.pdf) 80쪽 닭튀김 300g 903kcal(100g당 301kcal)와 같다. 1마리 500g(약 1,505kcal): 공식 자료 없음, 작은 닭·얇은 튀김옷을 감안한 내부 기준(2026-12-07 사용자 결정), 공식 자료를 찾으면 교체. 후라이드치킨 1마리 700g(#39)은 프랜차이즈 후라이드 치킨용이라 쓰지 않는다."
+  },
+  {
+    "name": "보쌈",
+    "aliases": [
+      "돼지고기보쌈"
+    ],
+    "referenceID": "D507-373000000-0001",
+    "referenceName": "제육(돼지고기 수육)",
+    "amountUnit": "mL",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 300,
+      "접시": 300
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 보쌈은 삶은 돼지고기를 썰어 내는 음식으로 음식 DB '제육(돼지고기 수육)'과 같은 음식(별칭). 2026-12-08 사용자 결정(#45 '자료집 값이 지금보다 높은 음식은 자료집에 맞춘다'): 식약처 「외식 영양성분 자료집」 제2권(2013, https://www.foodsafetykorea.go.kr/upload/mkisna/2013.pdf, SHA-256 3dbbf29e58131288efb928367cf71848da78e4876db4874521dcf2dab1716316) 188쪽(자료집 쪽 번호) 돼지고기 수육 1중간접시 300g 1,206kcal, 탄수화물 10.3g, 단백질 67.1g, 지방 99.6g(100g당 402kcal)에 맞춘다. 자료집과 100당 열량이 ±2% 안에서 맞는 DB 자료가 없어(제육(돼지고기 수육) mL 3건 139~158, 가장 가까운 농진청 돼지고기, 삼겹살, 삶은것 427은 +6.2%) 자료를 바꾸지 않고, 앱이 지정 자료의 영양값을 바꿔 쓰는 sameNameMedian 필드에 자료집 100당 값(300g 값 ÷ 3)을 적고 guideSource로 출처를 남긴다(스크립트가 다시 계산하지 않음). DB 자료가 mL 기준이라 1인분·1접시 300은 300mL로 기록되고 자료집 300g 값과 같은 열량이 된다.",
+    "sameNameMedian": {
+      "count": 1,
+      "unit": "mL",
+      "calories": 402.0,
+      "carbohydrates": 3.4333,
+      "protein": 22.3667,
+      "fat": 33.2,
+      "ids": [],
+      "guideSource": "식약처 「외식 영양성분 자료집」 제2권(2013) 188쪽 돼지고기 수육 1중간접시 300g 1,206kcal"
+    }
+  },
+  {
+    "name": "초밥",
+    "aliases": [
+      "모듬초밥",
+      "모둠초밥",
+      "초밥 모둠"
+    ],
+    "referenceID": "D301-042200000-0001",
+    "referenceName": "초밥 모듬",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 300
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 이름만 적은 초밥은 모듬 초밥으로 본다(대표 자료 지정). 식약처 「외식 영양성분 자료집」 제1권(2012, https://www.foodsafetykorea.go.kr/upload/mkisna/2012.pdf, SHA-256 45d3380c1ebc9836d5454dcb0d07a041d037417a4f90a6b0783c9c59626ffa5d) 98쪽 생선초밥(모듬) 1인분 약 10개 300g 462kcal(100g당 154kcal)와 100g당 열량이 같은 음식 DB '초밥 모듬'(D301, 100g당 154kcal)을 지정하고 고정한다(pinnedReference). 1인분 300g은 자료집 값.",
+    "pinnedReference": true
+  },
+  {
+    "name": "비빔국수",
+    "aliases": [],
+    "referenceID": "D303-157000000-0001",
+    "referenceName": "비빔국수",
+    "amountUnit": "g",
+    "source": "농촌진흥청(국가표준식품성분표)",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 550,
+      "그릇": 550
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 식약처 「외식 영양성분 자료집」 제1권(2012, https://www.foodsafetykorea.go.kr/upload/mkisna/2012.pdf, SHA-256 45d3380c1ebc9836d5454dcb0d07a041d037417a4f90a6b0783c9c59626ffa5d) 52쪽 비빔국수 1인분 550g 618kcal(100g당 112kcal). 음식 DB '비빔국수'(D303 두 건 모두 100g당 113kcal)는 1인분 중량이 없어 자료집 550g을 1인분·1그릇으로 쓴다. 지정 자료 고정(pinnedReference).",
+    "pinnedReference": true
+  },
+  {
+    "name": "찜닭",
+    "aliases": [
+      "안동찜닭"
+    ],
+    "referenceID": "D307-318140000-0001",
+    "referenceName": "닭찜 안동찜닭",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 500
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 찜닭(안동찜닭)은 음식 DB '닭찜 안동찜닭'(100g당 91kcal)과 같은 음식(별칭). 1인분 500g은 식약처 「외식 영양성분 자료집」 제5권(2017, https://www.foodsafetykorea.go.kr/upload/mkisna/2017.pdf, SHA-256 4ae656a0cca423409f0c00987d94731c5ecbd363edd142b922a17f8f3e422052) 46쪽 닭찜 원형접시(대) 500g 685kcal의 무게(400~600g 안). 자료집 닭찜은 100g당 137kcal로 음식 DB 안동찜닭보다 높지만 조리법이 다른 음식이라 영양값은 음식 DB를 쓴다."
+  },
+  {
+    "name": "까르보나라",
+    "aliases": [
+      "카르보나라",
+      "까르보나라 스파게티",
+      "까르보나라 파스타"
+    ],
+    "referenceID": "D303-161080000-0001",
+    "referenceName": "스파게티 까르보나라소스",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 400
+    },
+    "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 까르보나라는 음식 DB '스파게티 까르보나라소스'(100g당 235kcal)와 같은 음식(별칭). 1인분 400g은 식약처 「외식 영양성분 자료집」 제2권(2013, https://www.foodsafetykorea.go.kr/upload/mkisna/2013.pdf, SHA-256 3dbbf29e58131288efb928367cf71848da78e4876db4874521dcf2dab1716316) 60쪽(자료집 쪽 번호) 크림소스스파게티 1큰접시 400g 838kcal의 무게(같은 크림소스 스파게티)."
   },
   {
     "name": "흑미가래떡",
