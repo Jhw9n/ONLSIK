@@ -27,6 +27,9 @@ nonisolated struct FoodReference: Decodable, Sendable {
     /// 특정 자료를 일부러 지정한 항목. 같은 이름 자료의 가운데 값(sameNameMedian, 검색 경로 가운데 값 D5)을 쓰지 않고
     /// 지정 자료의 영양값 그대로 쓴다. 근거는 basisNote에 적는다.
     let pinnedReference: Bool?
+    /// 업체명 없이 적었을 때 1인분으로 볼 포장 단위(선택, 2026-12-08 사용자 결정, #57). 예: 라면의 "봉" → "라면 1봉지"는
+    /// 제품 질문 대신 1인분(estimatedPortions의 인분 값). 이 항목의 estimatedPortions에 "인분"이 있어야 한다.
+    let servingPackageUnits: [String]?
 
     nonisolated struct SameNameMedian: Decodable, Sendable {
         let count: Int

@@ -18,9 +18,47 @@ def normalized(value):
     return "".join(character for character in value if character.isalnum())
 
 
+def allowed_portion_units(root):
+    """앱이 받는 개수·용기 단위(AIMealEntryService.swift의 MealFoodInput.units)에서 무게·부피·소량을 뺀 것(#57).
+    마리·꼬치·개·잔·컵·팩처럼 새 단위도 같은 목록으로 검사한다."""
+    source = (root / "ONEULSIK/Services/AIMealEntryService.swift").read_text()
+    match = re.search(r"static let units: Set<String> = \[([^\]]*)\]", source)
+    if match is None:
+        raise ValueError("Missing MealFoodInput.units")
+    units = set(re.findall(r'"([^"]+)"', match.group(1))) - {"g", "mL", "소량"}
+    if not units:
+        raise ValueError("Empty MealFoodInput.units")
+    return units
+
+
+def validate_piece_weights(folder, units):
+    """개당 무게 표(PieceWeights.json, #57): 이름·단위·1~1000g·화면 문구·근거가 있고 이름이 겹치지 않는다."""
+    entries = json.loads((folder / "PieceWeights.json").read_text())["entries"]
+    seen = {}
+    for entry in entries:
+        grams = entry.get("grams")
+        if (not entry.get("names") or entry.get("unit") not in units or not isinstance(grams, (int, float))
+                or not math.isfinite(grams) or not 1 <= grams <= 1000
+                or not str(entry.get("displayText", "")).strip() or not str(entry.get("basisNote", "")).strip()):
+            raise ValueError(f"Invalid piece weight: {entry.get('names')}")
+        # 1인분 개수(servingCount, #57): 1~100개이고 화면 문구(servingDisplayText)와 함께 있어야 한다.
+        serving, serving_text = entry.get("servingCount"), str(entry.get("servingDisplayText", "")).strip()
+        if (serving is None) != (not serving_text) or (serving is not None and (
+                not isinstance(serving, (int, float)) or not math.isfinite(serving) or not 1 <= serving <= 100)):
+            raise ValueError(f"Invalid servingCount: {entry.get('names')}")
+        for name in entry["names"]:
+            key = (normalized(name), entry["unit"])
+            if not key[0] or key in seen:
+                raise ValueError(f"Conflicting piece weight name: {name}")
+            seen[key] = True
+    return len(entries)
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     folder = root / "ONEULSIK/Resource/Data"
+    portion_units = allowed_portion_units(root)
+    piece_count = validate_piece_weights(folder, portion_units)
     entries = json.loads((folder / "FoodReferences.json").read_text())
     guide_ids = {item["foodID"] for item in json.loads((folder / "GuideRepresentatives.json").read_text())["entries"]}
     aliases = {}
@@ -71,14 +109,20 @@ def main():
                         or any(abs(median[column] - value) > 1e-6 for column, value in expected.items())):
                     raise ValueError(f"Invalid sameNameMedian: {entry['name']}")
             for unit, amount in entry.get("estimatedPortions", {}).items():
-                if unit not in {"인분", "그릇", "접시"} or not isinstance(amount, (int, float)) or not math.isfinite(amount) or not 0.1 <= amount <= 5000:
+                if unit not in portion_units or not isinstance(amount, (int, float)) or not math.isfinite(amount) or not 0.1 <= amount <= 5000:
                     raise ValueError(f"Invalid estimated portion: {entry['name']}")
+            # 1인분으로 볼 포장 단위(servingPackageUnits, #57): 앱 단위이고, estimatedPortions에 인분이 있어야 한다.
+            serving_units = entry.get("servingPackageUnits", [])
+            if (not isinstance(serving_units, list) or any(unit not in portion_units for unit in serving_units)
+                    or (serving_units and "인분" not in entry.get("estimatedPortions", {}))):
+                raise ValueError(f"Invalid servingPackageUnits: {entry['name']}")
             for alias in [entry["name"], *entry["aliases"]]:
                 key = normalized(alias)
                 if not key or (key in aliases and aliases[key] != entry["name"]):
                     raise ValueError(f"Conflicting alias: {alias}")
                 aliases[key] = entry["name"]
     print(f"Validated {len(entries)} references and {len(aliases)} normalized names; source records unchanged.")
+    print(f"Validated {piece_count} piece weights; portion units: {', '.join(sorted(portion_units))}")
 
 
 if __name__ == "__main__":
