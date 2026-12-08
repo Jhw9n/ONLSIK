@@ -267,6 +267,10 @@ def with_manual_medians(raw):
         entry = json.loads("\n".join(lines[start:end]) + "\n  }")
         if entry.get("basisNote", "").startswith(GENERATED_PREFIX):
             continue
+        # 자료집 영양값(2026-12-08 사용자 결정, #55): sameNameMedian에 guideSource가 있으면 DB 가운데 값이 아니라 외식 영양성분 자료집
+        # 100당 영양값을 손으로 적은 것이다. 다시 계산하지 않고 그대로 둔다(검증은 validate_food_references.py).
+        if "guideSource" in (entry.get("sameNameMedian") or {}):
+            continue
         row = database.execute("SELECT * FROM foods WHERE id = ?", (entry["referenceID"],)).fetchone()
         median = None
         # 지정 자료 고정(pinnedReference, 2026-12-07 사용자 결정): 외부 근거에 맞춰 일부러 지정한 자료라 가운데 값을 넣지 않는다.
