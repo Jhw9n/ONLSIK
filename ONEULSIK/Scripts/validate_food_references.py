@@ -41,6 +41,11 @@ def validate_piece_weights(folder, units):
                 or not math.isfinite(grams) or not 1 <= grams <= 1000
                 or not str(entry.get("displayText", "")).strip() or not str(entry.get("basisNote", "")).strip()):
             raise ValueError(f"Invalid piece weight: {entry.get('names')}")
+        # 1인분 개수(servingCount, #57): 1~100개이고 화면 문구(servingDisplayText)와 함께 있어야 한다.
+        serving, serving_text = entry.get("servingCount"), str(entry.get("servingDisplayText", "")).strip()
+        if (serving is None) != (not serving_text) or (serving is not None and (
+                not isinstance(serving, (int, float)) or not math.isfinite(serving) or not 1 <= serving <= 100)):
+            raise ValueError(f"Invalid servingCount: {entry.get('names')}")
         for name in entry["names"]:
             key = (normalized(name), entry["unit"])
             if not key[0] or key in seen:
@@ -106,6 +111,11 @@ def main():
             for unit, amount in entry.get("estimatedPortions", {}).items():
                 if unit not in portion_units or not isinstance(amount, (int, float)) or not math.isfinite(amount) or not 0.1 <= amount <= 5000:
                     raise ValueError(f"Invalid estimated portion: {entry['name']}")
+            # 1인분으로 볼 포장 단위(servingPackageUnits, #57): 앱 단위이고, estimatedPortions에 인분이 있어야 한다.
+            serving_units = entry.get("servingPackageUnits", [])
+            if (not isinstance(serving_units, list) or any(unit not in portion_units for unit in serving_units)
+                    or (serving_units and "인분" not in entry.get("estimatedPortions", {}))):
+                raise ValueError(f"Invalid servingPackageUnits: {entry['name']}")
             for alias in [entry["name"], *entry["aliases"]]:
                 key = normalized(alias)
                 if not key or (key in aliases and aliases[key] != entry["name"]):

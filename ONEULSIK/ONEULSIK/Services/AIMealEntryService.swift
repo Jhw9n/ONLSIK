@@ -500,7 +500,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
             stage = "기록 계산"
             item = try await makeItem(selection)
             if selection.input.omittedQuantity, item.portionBasis != .entered {
-                item.quantityNote = MealEntryItem.assumedQuantityNote(unit: item.food.servingUnit)
+                // 1인분 개수로 계산한 개당 무게(예: 양꼬치 1인분 10꼬치)는 1인분으로 가정했다고 안내한다.
+                let assumedUnit = PieceWeightCatalog.isServingNote(item.portionNote) ? "인분" : item.food.servingUnit
+                item.quantityNote = MealEntryItem.assumedQuantityNote(unit: assumedUnit)
             }
         } catch MealEntryError.portionUnknown {
             try Task.checkCancellation()
@@ -667,6 +669,16 @@ final class AIMealEntryService: MealEntryAnalyzing {
             return "1\(packageUnit) \(number(food.packageAmount, digits: 1))\(food.amountUnit) · 약 \(number(calories, digits: 0))kcal"
         }
         return "\(number(food.baseAmount, digits: 1))\(food.amountUnit) 기준 · \(number(food.nutrition.calories, digits: 0))kcal"
+    }
+
+    /// 참고표 항목이 1인분으로 보는 포장 단위(servingPackageUnits, #57)로 적은 업체명 없는 입력은 인분으로 바꾼다.
+    /// 예: "라면 1봉지" → 라면 1인분(제품 질문 대신). 수량은 그대로다.
+    static func servingUnitInput(_ input: MealFoodInput) -> MealFoodInput {
+        guard input.brand.isEmpty, input.details.isEmpty,
+              let reference = FoodReferenceCatalog.entry(for: MealFoodNames.canonical(input.name)),
+              reference.servingPackageUnits?.contains(input.unit) == true,
+              reference.estimatedPortions?["인분"] != nil else { return input }
+        return input.withUnit("인분")
     }
 
     private func prefersProducts(_ input: MealFoodInput) -> Bool {
@@ -939,8 +951,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
 
     private func resolve(_ inputs: [MealFoodInput], items: [MealEntryItem]) async throws -> MealEntryAnalysis {
         var items = items
-        for (index, original) in inputs.enumerated() {
+        for (index, given) in inputs.enumerated() {
             try Task.checkCancellation()
+            let original = Self.servingUnitInput(given)
             let curryWithoutRice = original.sourceText.range(of: #"밥\s*(?:없이|빼고|제외)|소스만"#, options: .regularExpression) != nil
                 || inputs.contains { MealFoodNames.canonical($0.name) == "쌀밥" }
                 || items.contains { MealFoodNames.canonical($0.food.name) == "쌀밥" }
@@ -1754,10 +1767,17 @@ final class AIMealEntryService: MealEntryAnalyzing {
             // 개수 단위 개당 무게(PieceWeights.json, #57 D2). 대표 분량·참고표 분량이 없는 g 기준 일반 음식에만 쓴다.
             // 순서: 개당 무게 데이터 → 단품 제품 포장 무게(가공식품 packageItem) → AI 분량 추정
             basis = piece.grams
-            count = input.quantity
-            unit = input.unit
             origin = .representative
-            portionNote = piece.displayText
+            if input.unit == "인분", let servingCount = piece.servingCount {
+                // 1인분 개수가 정해진 음식: N인분 → N × 1인분 개수(개수 단위로 기록해 바로 조절할 수 있게)
+                count = input.quantity * servingCount
+                unit = piece.unit
+                portionNote = piece.servingDisplayText
+            } else {
+                count = input.quantity
+                unit = input.unit
+                portionNote = piece.displayText
+            }
         } else if DishServing.units.contains(input.unit), let serving = DishServing.serving(for: food),
                   MealPortionEstimate(amountPerUnit: serving.amount, amountUnit: serving.unit).isPlausible(for: input.unit, foodName: input.name) {
             // 대표 분량이 없는 일반 음식은 모델 분량 추정 전에 식약처 음식 DB의 1인분 중량을 1인분·1그릇으로 쓴다(#43, 개는 제외).
@@ -1807,8 +1827,11 @@ final class AIMealEntryService: MealEntryAnalyzing {
 
     /// 개수 단위 입력의 개당 무게(PieceWeights.json, #57). 브랜드 없는 g 기준 일반 음식(가공식품 제외)에만 쓴다.
     private func pieceWeight(_ input: MealFoodInput, food: FoodCatalogItem) -> PieceWeight? {
-        guard input.brand.isEmpty, food.brand.isEmpty, food.category != "가공식품", food.amountUnit == "g",
+        // mL 기준 '음식' 자료(고체 음식도 mL로 적힌 식약처 음식 DB 자료, 예: 피자)는 1개 무게 N g을 N mL로 계산한다(음식 DB 1인분 중량과 같은 방식).
+        guard input.brand.isEmpty, food.brand.isEmpty, food.category != "가공식품",
+              food.amountUnit == "g" || (food.amountUnit == "mL" && food.category == "음식"),
               !["g", "mL", "소량", "종지"].contains(input.unit) else { return nil }
+        if input.unit == "인분" { return PieceWeightCatalog.servingEntry(forName: input.name, foodName: food.name) }
         return PieceWeightCatalog.entry(forName: input.name, foodName: food.name, unit: input.unit)
     }
 
@@ -1844,8 +1867,11 @@ final class AIMealEntryService: MealEntryAnalyzing {
             }
         }
         // 개당 무게 표(PieceWeights.json, #57)에 있는 음식은 그 단위(예: 닭꼬치 → 꼬치)
-        if input.brand.isEmpty, food.brand.isEmpty, food.category != "가공식품", food.amountUnit == "g",
+        if input.brand.isEmpty, food.brand.isEmpty, food.category != "가공식품",
+           food.amountUnit == "g" || (food.amountUnit == "mL" && food.category == "음식"),
            let piece = PieceWeightCatalog.entry(forName: input.name, foodName: food.name) {
+            // 1인분 개수가 정해진 음식은 수량 없는 입력을 1인분으로 본다(예: 양꼬치 → 1인분 10꼬치)
+            if input.omittedQuantity, piece.servingCount != nil { return input.withUnit("인분") }
             return input.withUnit(piece.unit)
         }
         // 수량을 적지 않았고 대표 분량도 없으면 묻지 않고 1인분으로 가정해 AI 분량 추정으로 간다(#41 2차 B).

@@ -11,10 +11,16 @@ nonisolated struct PieceWeight: Decodable, Sendable {
     let displayText: String
     /// 내부 근거(자료집 쪽 번호 등). 화면에 보여주지 않는다.
     let basisNote: String
+    /// 1인분이 몇 개인지(선택). 있으면 수량 없는 입력과 "N인분" 입력을 N × 이 개수로 계산한다(#57, 예: 양꼬치 1인분 10꼬치).
+    let servingCount: Double?
+    /// 1인분 계산일 때 카드에 보이는 분량 안내(개수가 보이게, g 숫자 없이). servingCount와 함께 있어야 한다.
+    let servingDisplayText: String?
 
     var isValid: Bool {
         !names.isEmpty && !unit.isEmpty && grams.isFinite && (1...1000).contains(grams)
             && !displayText.isEmpty && !basisNote.isEmpty
+            && (servingCount == nil) == (servingDisplayText?.isEmpty ?? true)
+            && (servingCount.map { $0.isFinite && (1...100).contains($0) } ?? true)
     }
 }
 
@@ -37,6 +43,18 @@ nonisolated enum PieceWeightCatalog {
             }) { return entry }
         }
         return nil
+    }
+
+    /// 1인분 개수가 정해진 개당 무게(단위와 상관없이 이름으로 찾는다)
+    static func servingEntry(forName name: String, foodName: String? = nil) -> PieceWeight? {
+        guard let entry = entry(forName: name, foodName: foodName), entry.servingCount != nil else { return nil }
+        return entry
+    }
+
+    /// 1인분 분량 안내 문구인지(수량 가정 안내를 1인분으로 쓰기 위해)
+    static func isServingNote(_ text: String?) -> Bool {
+        guard let text else { return false }
+        return entries.contains { $0.servingDisplayText == text }
     }
 }
 
