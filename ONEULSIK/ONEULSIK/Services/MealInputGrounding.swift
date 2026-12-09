@@ -258,7 +258,7 @@ enum MealInputGrounding {
     }
 
     private static func standaloneCount(in text: String) -> Double? {
-        guard let range = text.range(of: #"^\s*"# + standaloneCountPattern + #"(?=\s|$|랑|와|과|만|을|정도|먹)"#, options: .regularExpression) else { return nil }
+        guard let range = text.range(of: #"^\s*"# + standaloneCountPattern + #"(?=\s|$|이랑|랑|하고|와|과|만|을|도|정도|먹)"#, options: .regularExpression) else { return nil }
         return explicitAmount(in: text[range].trimmingCharacters(in: .whitespacesAndNewlines) + "인분")?.quantity
     }
 
@@ -266,6 +266,14 @@ enum MealInputGrounding {
     /// 숫자+단위(예: "김밥 1줄")와 단위 없는 양(예: "된장찌개 절반", "공기밥 하나", "김치 조금")을 모두 뗀다.
     /// 떼어낸 양은 원문에서 다시 읽는다(ground).
     private static func foodName(_ name: String) -> String {
+        // 양 표현 뒤에 붙은 조사(MealTextParticles.json)를 뗀다(#59, 실기기 "김밥 한줄이랑 라면" → 모델 이름 "김밥 한줄이랑").
+        // 조사를 뗀 끝이 양 표현일 때만 뗀다(음식 이름 끝 글자가 조사와 같아도 그대로 둔다, 예: 떡볶이).
+        if let last = name.split(whereSeparator: \.isWhitespace).last,
+           let core = MealTextParticles.stripped(String(last)) {
+            let candidate = String(name.dropLast(last.count)) + core
+            let stripped = foodName(candidate)
+            if stripped != candidate { return stripped }
+        }
         // 끝에 붙은 곱빼기 같은 말(LargeServings.json)도 뗀다. 배수는 원문에서 다시 읽는다.
         for word in LargeServingCatalog.words where name.hasSuffix(word) {
             let stripped = String(name.dropLast(word.count)).trimmingCharacters(in: .whitespacesAndNewlines)

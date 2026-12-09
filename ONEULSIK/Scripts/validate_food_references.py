@@ -54,6 +54,27 @@ def validate_piece_weights(folder, units):
     return len(entries)
 
 
+def validate_kind_questions(folder, database):
+    """종류 질문 표(KindQuestions.json, #59): 이름·제목·설명·근거가 있고, 선택지가 2개 이상이며,
+    선택지마다 foodNames와 이름(정규화)이 같은 브랜드 없는 g 기준 '음식' 자료가 DB에 있어야 한다. 이름은 겹치지 않는다."""
+    entries = json.loads((folder / "KindQuestions.json").read_text())["entries"]
+    foods = {normalized(row[0]) for row in database.execute(
+        "SELECT name FROM foods WHERE brand = '' AND category = '음식' AND basis_unit = 'g'")}
+    seen = set()
+    for entry in entries:
+        options = entry.get("options", [])
+        key = normalized(entry.get("name", ""))
+        if (not key or key in seen or not str(entry.get("title", "")).strip() or not str(entry.get("explanation", "")).strip()
+                or not str(entry.get("basisNote", "")).strip() or len(options) < 2):
+            raise ValueError(f"Invalid kind question: {entry.get('name')}")
+        seen.add(key)
+        for option in options:
+            names = option.get("foodNames") or []
+            if not str(option.get("title", "")).strip() or not names or not any(normalized(name) in foods for name in names):
+                raise ValueError(f"Invalid kind question option: {entry.get('name')} {option.get('title')}")
+    return len(entries)
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     folder = root / "ONEULSIK/Resource/Data"
@@ -123,6 +144,8 @@ def main():
                 aliases[key] = entry["name"]
     print(f"Validated {len(entries)} references and {len(aliases)} normalized names; source records unchanged.")
     print(f"Validated {piece_count} piece weights; portion units: {', '.join(sorted(portion_units))}")
+    with sqlite3.connect(f"file:{folder / 'FoodCatalog.sqlite'}?mode=ro", uri=True) as database:
+        print(f"Validated {validate_kind_questions(folder, database)} kind questions")
 
 
 if __name__ == "__main__":

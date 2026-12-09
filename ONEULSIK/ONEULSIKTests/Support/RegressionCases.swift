@@ -145,6 +145,15 @@ struct MealCase: Decodable, CustomTestStringConvertible {
         var dishServing: Bool?
         /// 여러 음식으로 기록돼야 할 때 순서대로 각 음식 이름(또는 DB 이름)에 들어갈 글자(#39). 없으면 음식 1개여야 함
         var items: [String]?
+        /// 음식마다(순서대로) 최종 기록 확인(#59): 자료 ID, 단위, 수량, 분량, 열량. 적은 항목만 본다
+        var itemChecks: [ItemCheck]?
+    }
+    struct ItemCheck: Decodable {
+        var foodID: String?
+        var units: [String]?
+        var count: Double?
+        var amount: AmountRange?
+        var kcal: ValueRange?
     }
     let id: String
     let input: String
@@ -173,6 +182,7 @@ struct MealCase: Decodable, CustomTestStringConvertible {
         if expect.basis == "package" { parts.append("제품 총중량 기준") }
         if expect.asksAmount == true { parts.append("수량 질문") }
         if expect.assumedQuantity == true { parts.append("기본값 안내") }
+        if let checks = expect.itemChecks { parts.append("음식별 확인 \(checks.count)개") }
         if expect.asksUnitEstimate == true { parts.append("AI 1단위 추정 수량 질문") }
         if let names = expect.exactNames { parts.append("기록 이름 \(names.joined(separator: ", "))") }
         if let name = expect.recordedName { parts.append("저장 이름 \(name)") }
