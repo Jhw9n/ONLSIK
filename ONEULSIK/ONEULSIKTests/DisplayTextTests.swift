@@ -44,7 +44,7 @@ struct DisplayTextTests {
             let json = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
             for (path, text) in Self.displayValues(in: json, path: name) {
                 checked += 1
-                let found = Self.forbiddenParts(in: text)
+                let found = DisplayTextTests.forbiddenParts(in: text)
                 if !found.isEmpty {
                     failures.append(Failure(type: .displayText, message: "\(path): ‘\(found.joined(separator: "’, ‘"))’ 포함"))
                 }
@@ -227,5 +227,42 @@ struct StoredSourceTests {
         report(suite: "저장 출처", id: "R01", input: "식사 케이스 \(RegressionCases.shared.meals.count)개 + 참고값·포장제품",
                expected: "저장 출처에 날짜·결정·대표값:·내부 용어와 ‘유사 음식’ 없음, 다른 이름 자료는 ‘출처 · DB 이름 영양값 기준’ 형식",
                actual: "출처 \(sources.count)개 검사(다른 이름 자료 \(similar)개). 예: \(drinks.first ?? "-")", failures: failures)
+    }
+
+    /// 업체 제품 기준 안내(#61 D4): 업체명 줄이기, 실제 제품 하나·가운데 값, 분량 안내와 함께 쓴 카드 문구
+    @Test("업체 제품 기준 안내")
+    func productBasisText() {
+        var failures: [Failure] = []
+        let cases: [(String, String)] = [
+            (ProductBasisText.product(brand: "(주)프레시지", name: "마라탕", recordedName: "마라탕"), "영양값은 프레시지 제품 기준"),
+            (ProductBasisText.product(brand: "오뚜기라면 주식회사", name: "진라면(순한맛)", recordedName: "진라면"), "영양값은 오뚜기라면 진라면(순한맛) 제품 기준"),
+            (ProductBasisText.product(brand: "농업회사법인하담푸드(주)", name: "그릴닭가슴살", recordedName: "그릴닭가슴살"), "영양값은 하담푸드 제품 기준"),
+            (ProductBasisText.product(brand: "에스피씨삼립식품주식회사대전공장", name: "아주아주긴이름의크림치즈베이글샌드위치", recordedName: "베이글"),
+             "영양값은 에스피씨삼립식품 아주아주긴이름의크림치즈베이… 제품 기준"),
+            (ProductBasisText.median(count: 4), "영양값은 같은 이름 제품 4개 가운데 값 기준"),
+        ]
+        for (actual, expected) in cases where actual != expected {
+            failures.append(Failure(type: .displayText, message: "‘\(actual)’ (기대 ‘\(expected)’)"))
+        }
+        // 분량 안내와 함께: "약 120g · 피자 1조각(...) 기준으로 계산했어요 · 영양값은 ○○ 제품 기준 · 수량이 없어서 ..."
+        var food = FoodCatalogItem(id: "P-PIZZA", name: "피자", servingUnit: "조각", servingGrams: 120,
+                                   nutrition: NutritionValues(calories: 300, carbohydrateGrams: 30, proteinGrams: 12, fatGrams: 14))
+        food.productNote = nil
+        var item = MealEntryItem(food: food, servingCount: 1, portionBasis: .estimated)
+        item.portionNote = "피자 1조각(라지 피자 8조각 중 1조각) 기준으로 계산했어요"
+        item.productNote = ProductBasisText.product(brand: "(주)어느피자", name: "피자", recordedName: "피자")
+        item.quantityNote = MealEntryItem.assumedQuantityNote(unit: "조각")
+        let text = item.basisDescription ?? ""
+        let order = ["약 120g", "피자 1조각(라지 피자 8조각 중 1조각) 기준으로 계산했어요", "영양값은 어느피자 제품 기준", "수량이 없어서 1조각으로 가정했어요"]
+        let positions: [String.Index?] = order.map { text.range(of: $0)?.lowerBound }
+        let found_: [String.Index] = positions.compactMap { $0 }
+        if found_.count != order.count || found_ != found_.sorted() {
+            failures.append(Failure(type: .displayText, message: "카드 문구 순서: \(text)"))
+        }
+        var found: [String] = DisplayTextTests.forbiddenParts(in: text)
+        for (actual, _) in cases { found += DisplayTextTests.forbiddenParts(in: actual) }
+        if !found.isEmpty { failures.append(Failure(type: .displayText, message: "내부 용어 포함: \(found)")) }
+        report(suite: "화면 문구", id: "T08", input: "ProductBasisText, MealEntryItem.basisDescription",
+               expected: order.joined(separator: " · "), actual: ([text] + cases.map { $0.0 }).joined(separator: " / "), failures: failures)
     }
 }

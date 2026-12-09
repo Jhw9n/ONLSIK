@@ -137,6 +137,10 @@ struct MealCase: Decodable, CustomTestStringConvertible {
         var foodID: String?
         /// 질문 제목이나 고른 선택지에 이 글자가 들어가면 실패(#41, 예: 관련 없는 비슷한 음식 후보)
         var questionsExclude: [String]?
+        /// 질문 기록(질문 제목 → 고른 선택지)에 이 글자가 모두 들어가야 함(#61, 예: 대체 항목의 비슷한 음식 질문)
+        var questionsInclude: [String]?
+        /// 카드 안내 문구(MealEntryItem.basisDescription)에 이 글자가 들어가야 함(#61, 예: 업체 제품 기준)
+        var basisTextContains: String?
         /// 포장 중량을 모르는 제품에서 AI가 1단위 분량을 추정하고 수량을 고르는 질문을 거쳐야 함(#39, 무게 질문 대신)
         var asksUnitEstimate: Bool?
         /// mL 국물·면 항목에 대표 분량을 같은 숫자의 mL로 계산했다는 안내가 붙어야 함(false면 붙으면 안 됨)
