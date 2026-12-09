@@ -225,6 +225,36 @@ struct MealEntryOutcomeTests {
         } else if items.count > 1 {
             failures.append(Failure(type: .error, message: "음식 \(items.count)개로 기록됨"))
         }
+        if let checks = expect.itemChecks {
+            if items.count != checks.count {
+                failures.append(Failure(type: .error, message: "음식 \(items.count)개로 기록됨 (음식별 확인 \(checks.count)개)"))
+            }
+            for (index, (item, check)) in zip(items, checks).enumerated() {
+                let food = item.food
+                let amount = food.baseAmount * item.count
+                let kcal = item.nutrition.calories
+                let label = "\(index + 1)번 \(food.name)"
+                if let id = check.foodID, food.id != id {
+                    failures.append(Failure(type: .name, message: "\(label) 자료 \(food.id) (기대 \(id))"))
+                }
+                if let units = check.units, !units.contains(food.servingUnit) {
+                    failures.append(Failure(type: .unit, message: "\(label) 단위 \(food.servingUnit) (기대 \(units.joined(separator: "/")))"))
+                }
+                if let count = check.count, abs(item.count - count) > 0.001 {
+                    failures.append(Failure(type: .amount, message: "\(label) 수량 \(item.count.short) (기대 \(count.short))"))
+                }
+                if let range = check.amount {
+                    if !range.units.contains(food.amountUnit) {
+                        failures.append(Failure(type: .unit, message: "\(label) 분량 단위 \(food.amountUnit) (기대 \(range.units.joined(separator: "/")))"))
+                    } else if !(range.min...range.max).contains(amount) {
+                        failures.append(Failure(type: .amount, message: "\(label) \(amount.short)\(food.amountUnit) (기대 \(range.min.short)~\(range.max.short))"))
+                    }
+                }
+                if let range = check.kcal, !range.contains(kcal) {
+                    failures.append(Failure(type: .calories, message: "\(label) \(kcal.short)kcal (기대 \(range))"))
+                }
+            }
+        }
         if let item = items.first {
             let food = item.food
             let amount = food.baseAmount * item.count
