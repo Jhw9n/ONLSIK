@@ -183,6 +183,9 @@ struct MealEntryOutcomeTests {
            let hit = shownText.first(where: { line in excluded.contains { line.contains($0) } }) {
             failures.append(Failure(type: .question, message: "나오면 안 되는 질문·선택지: \(hit)"))
         }
+        for text in expect.questionsInclude ?? [] where !questionLog.contains(where: { $0.contains(text) }) {
+            failures.append(Failure(type: .question, message: "질문 기록에 ‘\(text)’ 없음: \(questionLog.joined(separator: " / "))"))
+        }
         // 방문자에게 무게(g·mL)를 묻지 않는다(#39).
         if let weight = questionLog.first(where: { $0.contains("중량을 알려주세요") }) {
             failures.append(Failure(type: .question, message: "무게 질문: \(weight)"))
@@ -285,6 +288,9 @@ struct MealEntryOutcomeTests {
             }
             if let dish = expect.dishServing, (item.portionNote != nil && item.portionNote == DishServing.displayText) != dish {
                 failures.append(Failure(type: .amount, message: dish ? "음식 DB 1인분 중량 안내가 없음" : "음식 DB 1인분 중량 안내가 붙음: \(item.portionNote ?? "")"))
+            }
+            if let text = expect.basisTextContains, item.basisDescription?.contains(text) != true {
+                failures.append(Failure(type: .amount, message: "카드 안내 ‘\(item.basisDescription ?? "")’에 ‘\(text)’ 없음"))
             }
             if let source = expect.sourceContains, !item.food.source.contains(source) {
                 failures.append(Failure(type: .name, message: "출처 ‘\(item.food.source)’에 ‘\(source)’ 없음"))

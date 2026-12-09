@@ -50,23 +50,28 @@ nonisolated struct SearchImprovementEntry: Codable, Equatable, Identifiable, Sen
     /// 제안된(자동으로 고른) 항목 이름과 kcal
     var suggestedName: String?
     var suggestedKcal: Double?
+    /// 제안 kcal의 기준(예: "100g당", "기록 분량 1개", #61). 예전 기록에는 없다.
+    var suggestedKcalBasis: String?
     /// 사용자가 고른 항목 이름과 kcal
     var selectedName: String?
     var selectedKcal: Double?
+    var selectedKcalBasis: String?
     var action: Action
 
     /// 목록·복사에 쓰는 한 줄 설명
     var summary: String {
         let time = date.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
         var parts = ["\(time)", "입력 ‘\(inputText)’", "음식 ‘\(foodName)’", "경우 \(reasons.map(\.rawValue).joined(separator: ","))"]
-        if let suggestedName { parts.append("제안 \(suggestedName)\(Self.kcalText(suggestedKcal))") }
-        if let selectedName { parts.append("선택 \(selectedName)\(Self.kcalText(selectedKcal))") }
+        if let suggestedName { parts.append("제안 \(suggestedName)\(Self.kcalText(suggestedKcal, basis: suggestedKcalBasis))") }
+        if let selectedName { parts.append("선택 \(selectedName)\(Self.kcalText(selectedKcal, basis: selectedKcalBasis))") }
         parts.append("행동 \(action.rawValue)")
         return parts.joined(separator: " · ")
     }
 
-    private static func kcalText(_ kcal: Double?) -> String {
-        kcal.map { " \(Int($0.rounded()))kcal" } ?? ""
+    /// " 79kcal(100g당)"처럼 kcal 뒤에 기준을 붙인다(#61). 기준이 없는 예전 기록은 kcal만.
+    static func kcalText(_ kcal: Double?, basis: String?) -> String {
+        guard let kcal else { return "" }
+        return " \(Int(kcal.rounded()))kcal" + (basis.map { "(\($0))" } ?? "")
     }
 }
 
