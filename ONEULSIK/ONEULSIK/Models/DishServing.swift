@@ -9,7 +9,8 @@ nonisolated struct DishServing: Sendable {
 
     /// 이 표의 값을 대표 분량으로 쓰는 단위(1인분과 1그릇을 같은 양으로 본다).
     /// 개는 넣지 않는다: 개수로 세는 음식은 1인분이 여러 개라 "5개"가 5인분(1,100g)으로 계산됐다(회귀 케이스 M15, #43).
-    static let units: Set<String> = ["인분", "그릇"]
+    /// 접시는 1인분으로 본다(#59, 2026-12-09 사용자 결정: "떡볶이 한접시"는 떡볶이 1인분). 대표 분량표가 1인분을 1접시로 보는 것과 같은 방향.
+    static let units: Set<String> = ["인분", "그릇", "접시"]
 
     private struct File: Decodable {
         let displayText: String

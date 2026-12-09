@@ -1031,20 +1031,26 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 return try await productQuestion(productMatches, input: input, items: items, remaining: remaining)
             }
 
-            if normalized(input.name) == "돼지갈비", !prefersProducts {
-                let preparations = [("돼지갈비구이", ["돼지갈비구이간장", "갈비구이돼지고기"]), ("돼지갈비찜", ["돼지갈비찜"])]
-                let options = preparations.compactMap { title, names -> MealEntryChoice? in
-                    guard let food = results.first(where: { $0.category == "음식" && $0.brand.isEmpty && $0.amountUnit == "g"
+            // 종류 질문(KindQuestions.json, #59): 이름·선택지·DB 이름은 데이터에만 둔다.
+            if !prefersProducts, let kind = KindQuestionCatalog.entry(for: input.name) {
+                var usedIDs = Set<String>()
+                let options = kind.options.compactMap { option -> MealEntryChoice? in
+                    let names = Set(option.foodNames.map(normalized))
+                    guard let found = results.first(where: { $0.category == "음식" && $0.brand.isEmpty && $0.amountUnit == "g"
                         && FoodCatalogQuality.isUsable($0) && names.contains(normalized($0.name)) }) else { return nil }
-                    let clarified = MealFoodInput(name: title, sourceText: input.sourceText, quantity: input.quantity,
+                    // 이 자료를 가리키는 참고표에 자료집 100당 값(sameNameMedian)이 있으면 그 값(참고표 경로와 같게, #45)
+                    let food = FoodReferenceCatalog.entries.first(where: { $0.matches(found) })?.applyingSameNameMedian(to: found) ?? found
+                    let clarified = MealFoodInput(name: option.title, sourceText: input.sourceText, quantity: input.quantity,
                         unit: input.unit, brand: "", details: input.details, isSideDish: input.isSideDish,
                         hasConfirmedPortion: input.hasConfirmedPortion)
-                    return MealEntryChoice(id: food.id, title: title, items: items,
-                        selection: MealFoodSelection(input: clarified, food: food, isSimilar: true), remainingFoods: remaining)
+                    // 같은 자료를 쓰는 선택지(예: 핫도그 두 종류)는 선택지 id가 겹치지 않게 이름을 붙인다.
+                    let id = usedIDs.insert(food.id).inserted ? food.id : "\(food.id)#\(option.title)"
+                    return MealEntryChoice(id: id, title: option.title, items: items,
+                        selection: MealFoodSelection(input: clarified, food: food, isSimilar: true), remainingFoods: remaining,
+                        subtitle: option.subtitle)
                 }
                 if !options.isEmpty {
-                    return .question(MealEntryQuestion(title: "어떤 돼지갈비를 드셨나요?",
-                        explanation: "조리 방법을 골라주세요. 적어주신 양은 그대로 유지해요", choices: options))
+                    return .question(MealEntryQuestion(title: kind.title, explanation: kind.explanation, choices: options))
                 }
             }
 
@@ -1676,7 +1682,10 @@ final class AIMealEntryService: MealEntryAnalyzing {
     }
 
     private func makeItem(_ selection: MealFoodSelection) async throws -> MealEntryItem {
-        let food = selection.food
+        // 자료집 100g당 값을 적은 참고표(sameNameMedian.guideSource, #45·#59)가 가리키는 자료는 어느 경로로 골랐든 그 값을 쓴다
+        // (예: 비슷한 음식 질문으로 고른 돼지갈비구이 간장). 이미 적용된 값이면 그대로다.
+        let food = FoodReferenceCatalog.entries.first(where: { $0.sameNameMedian?.guideSource != nil && $0.matches(selection.food) })?
+            .applyingSameNameMedian(to: selection.food) ?? selection.food
         // 국물·면 mL 항목에 대표 분량을 mL로 쓰기 전에, 같은 요리(어순만 다른 이름 포함)의 g 항목이 있으면 그 항목을 쓴다(g 항목 우선).
         if selection.portionOverride == nil, !["g", "mL"].contains(selection.input.unit),
            FoodPortion.representative(for: food, allowsVolumeAsWeight: true)?.isVolumeAsWeight == true,
@@ -1741,11 +1750,14 @@ final class AIMealEntryService: MealEntryAnalyzing {
         } else if let portion = FoodPortion.representative(for: food, allowsVolumeAsWeight: true),
                   portion.accepts(input.unit) || input.unit == "인분" {
             // mL 기준 국물·면 항목이면 대표 분량 N g을 N mL로 본다(VolumeAsWeight.json).
-            basis = portion.grams
+            // 대표 분량 단위가 1인분이 아니고(예: 자료집 1중간접시) 이 자료를 가리키는 참고표에 1인분 값이 따로 있으면
+            // 1인분은 그 값으로 계산한다(#59, 2026-12-09 사용자 결정: 1중간접시를 1인분으로 쓰지 않음).
+            let separateServing = input.unit == "인분" && !portion.accepts("인분") ? Self.separateServingAmount(for: food) : nil
+            basis = separateServing ?? portion.grams
             count = input.quantity
             // 입력한 단위를 그대로 보여준다. 1인분을 대표 분량 1단위(예: 1접시)로 계산했으면 그 단위를 안내에 남긴다.
             unit = input.unit
-            if input.unit != portion.unit { referencePortionUnit = portion.unit }
+            if separateServing == nil, input.unit != portion.unit { referencePortionUnit = portion.unit }
             if portion.isVolumeAsWeight { volumeNote = VolumeAsWeight.rule?.displayText }
             origin = .representative
         } else if isOversizedPackage(food), let portion = oversizedPackagePortion(input, food: food),
@@ -1828,6 +1840,12 @@ final class AIMealEntryService: MealEntryAnalyzing {
         return item
     }
 
+    /// 대표 분량(FoodPortion 표)과 별도로 참고표(FoodReferences.json)가 이 자료에 정한 1인분 값(#59).
+    /// 예: 자료집 1중간접시 350g은 1접시로, 참고표 1인분 250g은 1인분으로 쓴다.
+    private static func separateServingAmount(for food: FoodCatalogItem) -> Double? {
+        FoodReferenceCatalog.entries.lazy.compactMap { $0.estimatedAmount(for: "인분", food: food) }.first
+    }
+
     /// 개수 단위 입력의 개당 무게(PieceWeights.json, #57). 브랜드 없는 g 기준 일반 음식(가공식품 제외)에만 쓴다.
     private func pieceWeight(_ input: MealFoodInput, food: FoodCatalogItem) -> PieceWeight? {
         // mL 기준 '음식' 자료(고체 음식도 mL로 적힌 식약처 음식 DB 자료, 예: 피자)는 1개 무게 N g을 N mL로 계산한다(음식 DB 1인분 중량과 같은 방식).
@@ -1861,6 +1879,8 @@ final class AIMealEntryService: MealEntryAnalyzing {
             throw MealEntryError.portionUnknown(input.name)
         }
         if let portion = FoodPortion.representative(for: food, allowsVolumeAsWeight: true) {
+            // 참고표에 1인분 값이 따로 있으면 수량 없는 입력은 1인분(대표 분량 단위가 1중간접시 같은 큰 단위인 음식, #59)
+            if !portion.accepts("인분"), Self.separateServingAmount(for: food) != nil { return input.withUnit("인분") }
             return input.withUnit(portion.unit)
         }
         if input.brand.isEmpty, input.details.isEmpty, let reference = referenceEntry(for: input.name) {

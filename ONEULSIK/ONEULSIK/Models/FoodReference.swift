@@ -38,6 +38,8 @@ nonisolated struct FoodReference: Decodable, Sendable {
         let carbohydrates: Double
         let protein: Double
         let fat: Double
+        /// 자료집 100당 값일 때 출처(#55·#59). 있으면 DB 가운데 값이 아니라 외식 영양성분 자료집 값이다.
+        let guideSource: String?
     }
 
     var allowsBranded: Bool { allowsBrandedProduct == true }
