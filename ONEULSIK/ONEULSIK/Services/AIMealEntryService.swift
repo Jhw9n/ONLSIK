@@ -1756,6 +1756,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
             unit = input.unit
             if input.unit != portion.unit { referencePortionUnit = portion.unit }
             origin = .representative
+            if FoodPortion.tablePortion(forName: input.name) == nil {
+                portionNote = PieceWeightCatalog.entry(forName: input.name)?.displayText
+            }
         } else if input.brand.isEmpty, input.details.isEmpty,
                   let reference = referenceEntry(for: input.name),
                   let amount = reference.estimatedAmount(for: input.unit, food: food) {
@@ -1926,7 +1929,10 @@ final class AIMealEntryService: MealEntryAnalyzing {
     /// 대용량 포장에 쓸 대표 분량: 입력 이름(같은 음식의 표기)으로 대표 분량표를 찾는다. g 기준 제품에만 쓴다.
     private func oversizedPackagePortion(_ input: MealFoodInput, food: FoodCatalogItem) -> FoodPortion? {
         guard food.amountUnit == "g" else { return nil }
-        return FoodPortion.tablePortion(forName: input.name)
+        if let portion = FoodPortion.tablePortion(forName: input.name) { return portion }
+        // 대표 분량표에 없으면 개당 무게 표(PieceWeights.json)의 같은 이름 1개 무게(#59, 예: 초코빵 대용량 제품)
+        guard input.brand.isEmpty, let piece = PieceWeightCatalog.entry(forName: input.name) else { return nil }
+        return FoodPortion(unit: piece.unit, grams: piece.grams, source: piece.basisNote)
     }
 
     /// 원본 `식품중량`(제품 1개 총중량) × 먹은 개수
