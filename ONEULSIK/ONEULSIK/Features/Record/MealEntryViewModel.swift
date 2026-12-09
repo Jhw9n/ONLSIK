@@ -41,6 +41,7 @@ final class MealEntryViewModel {
     @ObservationIgnored private let searchLog: SearchImprovementLog
     /// 보여 준 질문의 기록(사용자가 고르면 최종 행동과 함께 남긴다)
     @ObservationIgnored private var pendingSearchLog: SearchImprovementEntry?
+    @ObservationIgnored private var pendingIsKindQuestion = false
 
     init(mealType: MealType, analyzer: (any MealEntryAnalyzing)? = nil, analysisTimeout: Duration = .seconds(60),
          searchLog: SearchImprovementLog? = nil) {
@@ -379,8 +380,11 @@ final class MealEntryViewModel {
         let first = question.choices.first.map(Self.describe)
         pendingSearchLog = SearchImprovementEntry(
             date: .now, inputText: inputText,
-            foodName: question.choices.first?.selection?.input.name ?? question.clarification?.continuationInput?.name ?? inputText,
-            reasons: reasons, suggestedName: first?.name, suggestedKcal: first?.kcal, action: .noResponse)
+            foodName: question.choices.first?.selection?.input.name ?? question.clarification?.continuationInput?.name
+                ?? Self.largeItems(question.choices.first)?.map(\.food.name).joined(separator: ", ") ?? inputText,
+            reasons: reasons, suggestedName: first?.name, suggestedKcal: first?.kcal, suggestedKcalBasis: first?.basis,
+            action: .noResponse)
+        pendingIsKindQuestion = KindQuestionCatalog.entries.contains { $0.title == question.title }
     }
 
     /// 질문에서 고를 때: 첫 선택지면 수락, "목록에 없어요"(영양 추정)면 거절, 그 밖은 다른 항목(d).
@@ -390,6 +394,9 @@ final class MealEntryViewModel {
         let index = question.choices.firstIndex { $0.id == choice.id } ?? 0
         if index == 0 {
             entry.action = .accepted
+        } else if pendingIsKindQuestion {
+            // 종류 질문(#59)은 제안이 아니라 고르는 질문이라 둘째 선택지를 골라도 d가 아니다(#61).
+            entry.action = .otherItem
         } else {
             entry.action = choice.estimateInput != nil ? .rejected : .otherItem
             entry.reasons.append(.userChangedChoice)
@@ -397,6 +404,7 @@ final class MealEntryViewModel {
         let selected = Self.describe(choice)
         entry.selectedName = selected.name
         entry.selectedKcal = selected.kcal
+        entry.selectedKcalBasis = selected.basis
         guard !entry.reasons.isEmpty else { return }
         searchLog.append(entry)
     }
@@ -419,15 +427,17 @@ final class MealEntryViewModel {
             if item.nutritionBasis == .estimated { reasons.append(.notFound) }
             let databaseName = Self.databaseName(fromSource: item.food.source)
             if item.nutritionBasis != .estimated, let databaseName,
-               FoodReferenceCatalog.normalized(databaseName) != FoodReferenceCatalog.normalized(item.food.name) {
+               FoodReferenceCatalog.normalized(databaseName) != FoodReferenceCatalog.normalized(item.food.name),
+               !Self.isIntentionalLink(item, databaseName: databaseName) {
                 reasons.append(.nameMismatch)
             }
             guard !reasons.isEmpty else { continue }
             let kcal = item.nutrition.calories
+            let basis = Self.recordedBasis(item)
             searchLog.append(SearchImprovementEntry(
                 date: .now, inputText: inputText, foodName: item.food.name, reasons: reasons,
                 suggestedName: item.nutritionBasis == .estimated ? "AI 영양 추정" : (databaseName ?? item.food.name), suggestedKcal: kcal,
-                selectedName: item.food.name, selectedKcal: kcal,
+                suggestedKcalBasis: basis, selectedName: item.food.name, selectedKcal: kcal, selectedKcalBasis: basis,
                 action: .automatic))
         }
     }
@@ -448,12 +458,42 @@ final class MealEntryViewModel {
                                                 action: .failed))
     }
 
-    private static func describe(_ choice: MealEntryChoice) -> (name: String, kcal: Double?) {
-        if let item = choice.items.first { return (item.food.name, item.nutrition.calories) }
+    /// 일부러 이은 자료라 이름이 달라도 c가 아닌 경우(#61): 참고표 항목(별칭·대표 연결·지정 자료·업체 제품 참고표),
+    /// 같은 이름 제품의 가운데 값(업체명만 붙은 같은 이름), 분류어가 붙은 같은 이름(예: 국밥 순대국밥).
+    /// 종류 질문은 질문을 거쳐 이 자동 기록 경로로 오지 않는다.
+    static func isIntentionalLink(_ item: MealEntryItem, databaseName: String) -> Bool {
+        if FoodReferenceCatalog.entry(for: item.food.name) != nil { return true }
+        let name = FoodReferenceCatalog.normalized(item.food.name), database = FoodReferenceCatalog.normalized(databaseName)
+        if item.productNote != nil, database.hasSuffix(name) || databaseName.contains(" 평균") { return true }
+        return AIMealEntryService.isCategoryPrefixedName(databaseName, of: item.food.name)
+    }
+
+    /// 기록된 kcal의 기준: "기록 분량 1개"처럼 카드 분량
+    private static func recordedBasis(_ item: MealEntryItem) -> String {
+        "기록 분량 \(item.amountDescription)"
+    }
+
+    /// 열량 확인 선택지처럼 선택이 없는 선택지가 다루는 큰 항목들(1,000kcal 넘는 항목)
+    private static func largeItems(_ choice: MealEntryChoice?) -> [MealEntryItem]? {
+        guard let choice, choice.selection == nil, choice.estimateInput == nil else { return nil }
+        let large = choice.items.filter { $0.nutrition.calories > AIMealEntryService.lineCalorieConfirmationLimit }
+        return large.isEmpty ? nil : large
+    }
+
+    /// 선택지가 가리키는 음식의 이름·kcal·kcal 기준(#61). 선택지의 items는 같은 문장에서 앞서 기록한 다른 음식이라
+    /// 먼저 선택(DB 자료, 기준량당 kcal)을 보고, 열량 확인 선택지면 큰 항목(기록 분량 kcal)을 본다.
+    static func describe(_ choice: MealEntryChoice) -> (name: String, kcal: Double?, basis: String?) {
         if let food = choice.selection?.food {
-            return ("\(food.name)(\(food.baseAmount.formatted(.number.precision(.fractionLength(0))))\(food.amountUnit)당)", food.nutrition.calories)
+            let amount = food.baseAmount.formatted(.number.precision(.fractionLength(0...1)))
+            return (food.recordedName, food.nutrition.calories, "\(amount)\(food.amountUnit)당")
         }
-        return (choice.title, nil)
+        if choice.estimateInput != nil { return ("AI 영양 추정(\(choice.title))", nil, nil) }
+        if let large = largeItems(choice) {
+            let names = large.map(\.food.name).joined(separator: ", ")
+            let amounts = large.map(\.amountDescription).joined(separator: ", ")
+            return (names, large.reduce(0) { $0 + $1.nutrition.calories }, "기록 분량 \(amounts)")
+        }
+        return (choice.title, nil, nil)
     }
 
     #if DEBUG

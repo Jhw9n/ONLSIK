@@ -30,6 +30,9 @@ nonisolated struct FoodReference: Decodable, Sendable {
     /// 업체명 없이 적었을 때 1인분으로 볼 포장 단위(선택, 2026-12-08 사용자 결정, #57). 예: 라면의 "봉" → "라면 1봉지"는
     /// 제품 질문 대신 1인분(estimatedPortions의 인분 값). 이 항목의 estimatedPortions에 "인분"이 있어야 한다.
     let servingPackageUnits: [String]?
+    /// 대체 항목(선택, 기본 false, #61): 이름과 다른 음식의 자료로 대신 계산한다(예: 옻닭 → 닭백숙).
+    /// 같은 음식의 다른 이름(별칭)은 질문 없이 기록하고, 대체는 비슷한 음식 질문으로 확인한다. 결정 메모는 basisNote에 적는다.
+    let substitute: Bool?
 
     nonisolated struct SameNameMedian: Decodable, Sendable {
         let count: Int
@@ -44,6 +47,7 @@ nonisolated struct FoodReference: Decodable, Sendable {
 
     var allowsBranded: Bool { allowsBrandedProduct == true }
     var isPinned: Bool { pinnedReference == true }
+    var isSubstitute: Bool { substitute == true }
 
     /// 지정 자료에 같은 이름 자료의 가운데 값을 적용한 자료. 지정 자료 그대로가 아니거나(같은 요리 g 자료로 바뀐 경우 등)
     /// 단위가 다르면 그대로 둔다. 이름·출처·분량 정보는 그대로이고 영양값만 바뀐다.
@@ -56,6 +60,7 @@ nonisolated struct FoodReference: Decodable, Sendable {
             servingMilliliters: food.servingMilliliters, brand: food.brand, source: food.source, sourceDate: food.sourceDate,
             category: food.category, packageAmount: food.packageAmount, categoryCode: food.categoryCode)
         result.referencePortionUnit = food.referencePortionUnit
+        result.productNote = food.productNote
         return result
     }
 
@@ -114,6 +119,20 @@ nonisolated enum FoodReferenceCatalog {
     /// 항목마다 정규화한 이름(spellingCandidates용, 항목 순서 그대로)
     private static let normalizedNames: [(entry: FoodReference, keys: [String])] = entries.map { entry in
         (entry, entry.names.map(normalized))
+    }
+
+    /// 자료집·외식 메뉴 100g당 값(sameNameMedian.guideSource)을 적용할 참고표(#59·#61). 입력 이름의 참고표가 이 자료를 가리키면
+    /// 그 항목만 본다(예: 꼬치 핫도그는 값 없음, 미국식 핫도그는 빵형 메뉴 값). 이름으로 못 찾으면 이 자료를 가리키는 참고표가
+    /// 모두 같은 값을 적었을 때만 쓴다(같은 자료를 값 없는 항목과 나눠 쓰면 다른 이름으로 고른 자료에 값을 옮기지 않는다).
+    static func guideReference(for food: FoodCatalogItem, name: String) -> FoodReference? {
+        if let named = entry(for: name), named.matches(food) {
+            return named.sameNameMedian?.guideSource != nil ? named : nil
+        }
+        let matching = entries.filter { $0.matches(food) }
+        guard let first = matching.first, first.sameNameMedian?.guideSource != nil,
+              matching.allSatisfy({ $0.sameNameMedian?.guideSource != nil && $0.sameNameMedian?.calories == first.sameNameMedian?.calories })
+        else { return nil }
+        return first
     }
 
     static func entry(for name: String) -> FoodReference? {

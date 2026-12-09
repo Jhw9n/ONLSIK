@@ -17,6 +17,8 @@ nonisolated struct FoodCatalogItem: Identifiable, Hashable, Sendable {
     var categoryCode: Int? = nil
     /// 입력 단위(예: 1인분)를 대표 분량의 다른 단위(예: 1접시)로 계산했을 때 그 단위. 저장하지 않는 화면용 값
     var referencePortionUnit: String = ""
+    /// 업체 제품 값으로 기록할 때 카드에 보일 "어느 제품 기준" 안내(ProductBasisText, #61). 저장하지 않는 화면용 값
+    var productNote: String? = nil
 
     var baseAmount: Double { servingMilliliters > 0 ? servingMilliliters : servingGrams }
     var amountUnit: String { servingMilliliters > 0 ? "mL" : "g" }

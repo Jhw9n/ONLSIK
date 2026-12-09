@@ -542,7 +542,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
         // 업체명·브랜드 없는 입력에 이름이 같은 제품이 2개 이상이면 묻지 않고 가운데 제품을 쓴다(2026-11-24, #41 사용자 결정).
         // 실기기에서 아이스티처럼 선택지 이름이 모두 같아 방문자가 구분할 수 없었다. 분량을 정하는 방식은 그대로다.
         if input.brand.isEmpty, let median = Self.medianSameNameProduct(foods, name: searchName(foodName(of: input))) {
-            let food = Self.autoSelectedProduct(median.food, input: input, pairedWith: median.pair)
+            let food = Self.autoSelectedProduct(median.food, input: input, pairedWith: median.pair, count: median.count)
             MealDebugLog.log("같은 이름 제품 \(median.count)개 → 묻지 않고 가운데 제품: \(food.id) \(median.food.name) · \(median.food.brand)"
                 + (median.pair.map { " + \($0.id) \($0.name) · \($0.brand) 평균 \(Self.amountText(food.nutrition.calories))kcal" } ?? ""))
             return try await resolveSelection(MealFoodSelection(input: input, food: food, isProductConfirmed: true),
@@ -576,7 +576,8 @@ final class AIMealEntryService: MealEntryAnalyzing {
     /// pairedWith: 같은 이름 제품이 짝수 개라 가운데 두 제품의 평균을 쓸 때(D5) 다른 한 제품. 기록은 실제 제품 하나(열량이 낮은 쪽)의
     /// 식품코드·분량 정보를 쓰고, 영양값만 두 제품의 100당 값 평균을 그 제품 기준량으로 환산한 값이다. 저장 출처는
     /// "{출처} · {업체명} {제품명}·{업체명} {제품명} 평균 영양값 기준"으로 두 제품을 모두 적는다.
-    static func autoSelectedProduct(_ food: FoodCatalogItem, input: MealFoodInput, pairedWith pair: FoodCatalogItem? = nil) -> FoodCatalogItem {
+    static func autoSelectedProduct(_ food: FoodCatalogItem, input: MealFoodInput, pairedWith pair: FoodCatalogItem? = nil,
+                                    count: Int? = nil) -> FoodCatalogItem {
         func label(_ item: FoodCatalogItem) -> String { [item.brand, item.name].filter { !$0.isEmpty }.joined(separator: " ") }
         var nutrition = food.nutrition
         var basis = "\(label(food)) 영양값 기준"
@@ -593,6 +594,10 @@ final class AIMealEntryService: MealEntryAnalyzing {
             source: "\(food.source) · \(basis)",
             sourceDate: food.sourceDate, category: food.category, packageAmount: food.packageAmount, categoryCode: food.categoryCode)
         named.referencePortionUnit = food.referencePortionUnit
+        // 카드의 제품 기준 안내(#61 D4): 두 제품 평균이면 실제 제품 하나가 아니라 "같은 이름 제품 N개 가운데 값"
+        named.productNote = pair != nil
+            ? ProductBasisText.median(count: count ?? 2)
+            : ProductBasisText.product(brand: food.brand, name: food.name, recordedName: input.name)
         return named
     }
 
@@ -1001,6 +1006,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     // 같은 이름 '음식' 자료가 여러 건이면 가운데 값(#51, 참고표 sameNameMedian)
                     let food = reference.applyingSameNameMedian(to: try await preferredReferenceFood(reference, food: food))
                     if candidates(from: [food], input: input).first != nil {
+                        if reference.isSubstitute { return substituteQuestion(reference, food: food, input: input, items: items, remaining: remaining) }
                         return try await resolveSelection(MealFoodSelection(input: input, food: food, isSimilar: normalized(food.name) != normalized(input.name)), items: items, remaining: remaining)
                     }
                 }
@@ -1039,7 +1045,10 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     guard let found = results.first(where: { $0.category == "음식" && $0.brand.isEmpty && $0.amountUnit == "g"
                         && FoodCatalogQuality.isUsable($0) && names.contains(normalized($0.name)) }) else { return nil }
                     // 이 자료를 가리키는 참고표에 자료집 100당 값(sameNameMedian)이 있으면 그 값(참고표 경로와 같게, #45)
-                    let food = FoodReferenceCatalog.entries.first(where: { $0.matches(found) })?.applyingSameNameMedian(to: found) ?? found
+                    // 선택지 이름의 참고표가 이 자료를 가리키면 그 항목 값(예: 미국식 핫도그, #61), 아니면 이 자료를 가리키는 첫 참고표
+                    let reference = FoodReferenceCatalog.entry(for: option.title).flatMap { $0.matches(found) ? $0 : nil }
+                        ?? FoodReferenceCatalog.entries.first(where: { $0.matches(found) })
+                    let food = reference?.applyingSameNameMedian(to: found) ?? found
                     let clarified = MealFoodInput(name: option.title, sourceText: input.sourceText, quantity: input.quantity,
                         unit: input.unit, brand: "", details: input.details, isSideDish: input.isSideDish,
                         hasConfirmedPortion: input.hasConfirmedPortion)
@@ -1059,6 +1068,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
                let reference = FoodReferenceCatalog.entry(for: input.name),
                let referenced = compatible.first(where: reference.matches) {
                 let food = reference.applyingSameNameMedian(to: try await preferredReferenceFood(reference, food: referenced))
+                if reference.isSubstitute { return substituteQuestion(reference, food: food, input: input, items: items, remaining: remaining) }
                 return try await resolveSelection(MealFoodSelection(input: input, food: food, isSimilar: normalized(food.name) != normalized(input.name)), items: items, remaining: remaining)
             }
             let exact = compatible.filter { normalized($0.name) == normalized(query) }
@@ -1283,6 +1293,15 @@ final class AIMealEntryService: MealEntryAnalyzing {
         ))
     }
 
+    /// 대체 항목(참고표 substitute, #61): 다른 음식 자료로 대신 계산하므로 자동 기록하지 않고 비슷한 음식 질문으로 확인한다.
+    /// 대체 자료(가운데 값 등 적용)가 첫 선택지이고, 수락하면 입력한 이름에 그 값으로, "목록에 없어요"는 지금 거절 흐름 그대로다.
+    private func substituteQuestion(_ reference: FoodReference, food: FoodCatalogItem, input: MealFoodInput,
+                                    items: [MealEntryItem], remaining: [MealFoodInput]) -> MealEntryAnalysis {
+        MealDebugLog.log("대체 항목 → 비슷한 음식 질문: \(input.name) → \(food.id) \(food.name)")
+        return similarFoodQuestion([food], input: input, items: items, remaining: remaining,
+            explanation: reference.displayText ?? "‘\(input.name)’은 음식 DB에 없어 ‘\(food.recordedName)’ 영양값으로 대신 계산해요")
+    }
+
     private func similarFoodQuestion(_ foods: [FoodCatalogItem], input: MealFoodInput, items: [MealEntryItem], remaining: [MealFoodInput], explanation: String? = nil) -> MealEntryAnalysis {
         .question(MealEntryQuestion(
             title: "비슷한 음식 기준으로 기록할까요?",
@@ -1480,6 +1499,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
             sourceDate: food.sourceDate, category: food.category)
         // 영양 근거는 같은 이름 제품의 가운데 제품 규칙(#41 E)과 같은 database다(출처도 같은 "{업체명} {제품명}" 형식).
         var item = MealEntryItem(food: adjusted, servingCount: input.quantity, portionBasis: origin, nutritionBasis: .database)
+        item.productNote = ProductBasisText.product(brand: food.brand, name: food.name, recordedName: input.name)
         if input.omittedQuantity { item.quantityNote = MealEntryItem.assumedQuantityNote(unit: input.unit) }
         guard item.isValid else { throw MealEntryError.invalidResult }
         MealDebugLog.log("업체 제품 참고표: \(input.name) → \(food.id) \(food.recordedName), 1\(input.unit) \(amount)\(food.amountUnit)")
@@ -1498,9 +1518,13 @@ final class AIMealEntryService: MealEntryAnalyzing {
             brand: isProduct ? food.brand : "",
             source: "\(food.source) · \(isProduct ? food.recordedName : "\(food.recordedName) 영양값 기준")\(basis)",
             sourceDate: food.sourceDate, category: food.category)
-        let item = MealEntryItem(food: adjusted, servingCount: input.quantity,
+        var item = MealEntryItem(food: adjusted, servingCount: input.quantity,
             portionBasis: input.unit == "mL" ? .entered : .representative,
             nutritionBasis: isProduct ? .database : .similarFood)
+        // 술 표가 업체 제품 자료를 가리키고 기록 이름이 입력 이름이면(예: 소주 → 좋은데이) 어느 제품 기준인지 보여준다(#61 D4).
+        if !isProduct, !food.brand.isEmpty {
+            item.productNote = ProductBasisText.product(brand: food.brand, name: food.name, recordedName: input.name)
+        }
         guard item.isValid else { throw MealEntryError.invalidResult }
         return item
     }
@@ -1681,10 +1705,21 @@ final class AIMealEntryService: MealEntryAnalyzing {
         return item
     }
 
+    /// 기록 항목을 만들고, 자동으로 고른 업체 제품이면 어느 제품 기준인지 카드 안내를 붙인다(#61 D4).
     private func makeItem(_ selection: MealFoodSelection) async throws -> MealEntryItem {
+        var item = try await calculatedItem(selection)
+        if item.productNote == nil { item.productNote = selection.food.productNote }
+        // 참고표가 업체 제품 자료를 가리켜 입력 이름으로 기록하는 경우(예: 순두부찌개 → 업체 순두부찌개)도 어느 제품인지 보여준다.
+        if item.productNote == nil, selection.food.category == "가공식품", !selection.food.brand.isEmpty, item.food.brand.isEmpty {
+            item.productNote = ProductBasisText.product(brand: selection.food.brand, name: selection.food.name, recordedName: item.food.name)
+        }
+        return item
+    }
+
+    private func calculatedItem(_ selection: MealFoodSelection) async throws -> MealEntryItem {
         // 자료집 100g당 값을 적은 참고표(sameNameMedian.guideSource, #45·#59)가 가리키는 자료는 어느 경로로 골랐든 그 값을 쓴다
         // (예: 비슷한 음식 질문으로 고른 돼지갈비구이 간장). 이미 적용된 값이면 그대로다.
-        let food = FoodReferenceCatalog.entries.first(where: { $0.sameNameMedian?.guideSource != nil && $0.matches(selection.food) })?
+        let food = FoodReferenceCatalog.guideReference(for: selection.food, name: selection.input.name)?
             .applyingSameNameMedian(to: selection.food) ?? selection.food
         // 국물·면 mL 항목에 대표 분량을 mL로 쓰기 전에, 같은 요리(어순만 다른 이름 포함)의 g 항목이 있으면 그 항목을 쓴다(g 항목 우선).
         if selection.portionOverride == nil, !["g", "mL"].contains(selection.input.unit),

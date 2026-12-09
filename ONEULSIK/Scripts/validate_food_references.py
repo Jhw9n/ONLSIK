@@ -129,6 +129,16 @@ def main():
                 if (len(same) < 2 or len(units) != 1 or median["unit"] != entry["amountUnit"] or median["count"] != len(same)
                         or any(abs(median[column] - value) > 1e-6 for column, value in expected.items())):
                     raise ValueError(f"Invalid sameNameMedian: {entry['name']}")
+            # 대체 항목(substitute, #61): true/false만. true면 이름과 다른 음식 자료라 연결 자료 이름이 입력 이름과 달라야 하고,
+            # basisNote에 결정 메모(날짜와 '결정', '대체')가 있어야 한다. 별칭(같은 음식의 다른 이름)에는 쓰지 않는다.
+            substitute = entry.get("substitute", False)
+            if not isinstance(substitute, bool):
+                raise ValueError(f"Invalid substitute: {entry['name']}")
+            if substitute:
+                note = entry.get("basisNote", "")
+                if (not re.search(r"\d{4}-\d{2}-\d{2}", note) or "결정" not in note or "대체" not in note
+                        or normalized(entry["name"]) == normalized(entry["referenceName"])):
+                    raise ValueError(f"Substitute without decision note: {entry['name']}")
             for unit, amount in entry.get("estimatedPortions", {}).items():
                 if unit not in portion_units or not isinstance(amount, (int, float)) or not math.isfinite(amount) or not 0.1 <= amount <= 5000:
                     raise ValueError(f"Invalid estimated portion: {entry['name']}")
