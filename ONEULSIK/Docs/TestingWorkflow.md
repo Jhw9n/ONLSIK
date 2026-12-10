@@ -16,6 +16,7 @@ Git 이슈·브랜치·커밋·PR 규칙은 `Docs/GitWorkflow.md`를 따른다.
 | 대표 분량 음식 전체 점검(L03) | `ONEULSIKTests/PortionAuditTests.swift`, 기준선 `ONEULSIKTests/PortionAuditBaseline.json`(규칙: `Docs/FoodResolution.md`) |
 | 음식 DB 1인분 중량 점검(L04) | `ONEULSIKTests/DishServingTests.swift`(보고만 함: 대표 분량표·참고표와 20% 넘게 다른 음식, 1인분 상한으로 안 쓰는 값) |
 | 음식 DB 1인분 중량 데이터 | `ONEULSIK/Resource/Data/DishServings.json`(생성: `Scripts/build_dish_servings.py <식약처 음식 DB xlsx>`, `--check`로 다시 만든 결과와 같은지 확인) |
+| 종류 기준 추정 데이터(#63 4b) | `ONEULSIK/Resource/Data/CategoryEstimates.json`(생성: `Scripts/build_category_estimates.py <식약처 음식 DB xlsx>`, `--check`로 확인. 식품대분류별 브랜드 없는 '음식' g 자료의 100g당 가운데 값과 1인분 값(100g당 × 1인분 무게)의 가운데 값, mL 자료는 넣지 않음, 음료·장류·양념·젓갈·장아찌 제외) |
 | 검색 정확도 평가 세트(#53) | `ONEULSIK/Resource/Evaluation/EvaluationSet.json`(앱 번들에 넣어 Debug 실기기 평가에서도 읽음) |
 | 평가 실행(시뮬레이터, 가짜 해석기) | `Scripts/run_eval.sh` → `TestReports/YYYY-MM-DD_HHMM_eval.md`(회귀 테스트 합계와 따로, 기대와 달라도 실패로 치지 않음) |
 | 평가 실행(실기기, 기기 안 AI) | Debug 빌드 설정 > 전시 > 평가 세트 실행(식사 기록 저장 없음, 전체 복사). 실행기: `ONEULSIK/Services/MealEvaluation.swift` |
