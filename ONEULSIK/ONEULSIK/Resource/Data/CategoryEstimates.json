@@ -1,0 +1,489 @@
+{
+  "source": {
+    "title": "식품의약품안전처 식품영양성분 DB, 음식",
+    "version": "2026-08-28",
+    "file": "20260828_음식DB_19617건.xlsx",
+    "sha256": "1ef3551f9a1d0ee87891d6306fa22bbd6a7ffcc90f2c70a4a184dbfe3fce6ea6",
+    "column": "식품대분류명"
+  },
+  "displayFormat": "{name} 기준 추정",
+  "basisFormat": "{name} 자료 가운데 값 기준",
+  "basisNote": "번들 DB '음식' 분류의 브랜드 없는 g 기준 자료를 식품대분류별로 모아 100g당 열량·탄단지 각각의 가운데 값을 쓴다(짝수 건이면 가운데 두 값의 평균, 입력이 g일 때). 1인분 값은 DishServings.json에 1인분 무게(g, 1,000 미만)가 있는 자료마다 100g당 값 × 1인분 무게 ÷ 100을 계산한 값의 가운데 값이고, 계산에 쓴 1인분 무게의 가운데 값을 함께 둔다(5건 미만이면 비운다). g 자료가 10건 미만인 분류는 쓰지 않는다. mL 자료는 넣지 않는다(2026-12-10, #63). 생성: Scripts/build_category_estimates.py",
+  "excluded": {
+    "음료 및 차류": "음료",
+    "장류, 양념류": "장·양념",
+    "젓갈류": "젓갈",
+    "장아찌·절임류": "절임(짠 곁들임)",
+    "곡류, 서류 제품": "브랜드 없는 g 자료 3건(10건 미만)",
+    "수·조·어·육류": "브랜드 없는 g 자료 5건(10건 미만)",
+    "유제품류 및 빙과류": "브랜드 없는 g 자료 5건(10건 미만)",
+    "채소, 해조류": "브랜드 없는 g 자료 0건(10건 미만)"
+  },
+  "categories": [
+    {
+      "id": 1,
+      "code": "01",
+      "sourceName": "밥류",
+      "name": "밥류",
+      "count": 101,
+      "per100g": {
+        "calories": 159,
+        "carbohydrateGrams": 24.58,
+        "proteinGrams": 4.88,
+        "fatGrams": 3.22
+      },
+      "caloriesQuartiles": [
+        136.5,
+        174.5
+      ],
+      "serving": {
+        "count": 82,
+        "amount": 325,
+        "nutrition": {
+          "calories": 489.55,
+          "carbohydrateGrams": 79.11,
+          "proteinGrams": 16.72,
+          "fatGrams": 11.38
+        },
+        "caloriesQuartiles": [
+          399.5,
+          639.38
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "code": "04",
+      "sourceName": "죽 및 스프류",
+      "name": "죽·스프류",
+      "count": 34,
+      "per100g": {
+        "calories": 58,
+        "carbohydrateGrams": 11.29,
+        "proteinGrams": 1.27,
+        "fatGrams": 0.91
+      },
+      "caloriesQuartiles": [
+        44.75,
+        73.25
+      ],
+      "serving": {
+        "count": 14,
+        "amount": 550,
+        "nutrition": {
+          "calories": 483.5,
+          "carbohydrateGrams": 79.54,
+          "proteinGrams": 15.1,
+          "fatGrams": 7.48
+        },
+        "caloriesQuartiles": [
+          232,
+          587
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "code": "03",
+      "sourceName": "면 및 만두류",
+      "name": "면·만두류",
+      "count": 88,
+      "per100g": {
+        "calories": 97,
+        "carbohydrateGrams": 14.4,
+        "proteinGrams": 3.44,
+        "fatGrams": 2.59
+      },
+      "caloriesQuartiles": [
+        70.25,
+        132.5
+      ],
+      "serving": {
+        "count": 54,
+        "amount": 600,
+        "nutrition": {
+          "calories": 563.25,
+          "carbohydrateGrams": 86.2,
+          "proteinGrams": 21.03,
+          "fatGrams": 13.26
+        },
+        "caloriesQuartiles": [
+          444.88,
+          666
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "code": "05",
+      "sourceName": "국 및 탕류",
+      "name": "국·탕류",
+      "count": 93,
+      "per100g": {
+        "calories": 25,
+        "carbohydrateGrams": 1.78,
+        "proteinGrams": 2.28,
+        "fatGrams": 0.67
+      },
+      "caloriesQuartiles": [
+        19,
+        37.5
+      ],
+      "serving": {
+        "count": 77,
+        "amount": 400,
+        "nutrition": {
+          "calories": 108.5,
+          "carbohydrateGrams": 9.12,
+          "proteinGrams": 9.68,
+          "fatGrams": 3.04
+        },
+        "caloriesQuartiles": [
+          74,
+          181.5
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "code": "06",
+      "sourceName": "찌개 및 전골류",
+      "name": "찌개·전골류",
+      "count": 64,
+      "per100g": {
+        "calories": 51.5,
+        "carbohydrateGrams": 2.95,
+        "proteinGrams": 4.83,
+        "fatGrams": 1.97
+      },
+      "caloriesQuartiles": [
+        38.25,
+        67.75
+      ],
+      "serving": {
+        "count": 54,
+        "amount": 400,
+        "nutrition": {
+          "calories": 189,
+          "carbohydrateGrams": 12.36,
+          "proteinGrams": 19.39,
+          "fatGrams": 8.27
+        },
+        "caloriesQuartiles": [
+          135,
+          320.25
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "code": "07",
+      "sourceName": "찜류",
+      "name": "찜류",
+      "count": 45,
+      "per100g": {
+        "calories": 108,
+        "carbohydrateGrams": 5.96,
+        "proteinGrams": 10.18,
+        "fatGrams": 4.04
+      },
+      "caloriesQuartiles": [
+        87,
+        181
+      ],
+      "serving": {
+        "count": 29,
+        "amount": 250,
+        "nutrition": {
+          "calories": 330,
+          "carbohydrateGrams": 17.48,
+          "proteinGrams": 36.3,
+          "fatGrams": 8.08
+        },
+        "caloriesQuartiles": [
+          198,
+          496.5
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "code": "08",
+      "sourceName": "구이류",
+      "name": "구이류",
+      "count": 57,
+      "per100g": {
+        "calories": 229,
+        "carbohydrateGrams": 4.89,
+        "proteinGrams": 19.58,
+        "fatGrams": 13.1
+      },
+      "caloriesQuartiles": [
+        180,
+        310.5
+      ],
+      "serving": {
+        "count": 39,
+        "amount": 200,
+        "nutrition": {
+          "calories": 370,
+          "carbohydrateGrams": 9.33,
+          "proteinGrams": 34.79,
+          "fatGrams": 19.9
+        },
+        "caloriesQuartiles": [
+          276,
+          495
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "code": "09",
+      "sourceName": "전·적 및 부침류",
+      "name": "전·부침류",
+      "count": 48,
+      "per100g": {
+        "calories": 176,
+        "carbohydrateGrams": 10.21,
+        "proteinGrams": 11.04,
+        "fatGrams": 9.45
+      },
+      "caloriesQuartiles": [
+        149.25,
+        199
+      ],
+      "serving": {
+        "count": 34,
+        "amount": 150,
+        "nutrition": {
+          "calories": 261.25,
+          "carbohydrateGrams": 16.15,
+          "proteinGrams": 13.36,
+          "fatGrams": 13.03
+        },
+        "caloriesQuartiles": [
+          222,
+          311.2
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "code": "10",
+      "sourceName": "볶음류",
+      "name": "볶음류",
+      "count": 77,
+      "per100g": {
+        "calories": 134,
+        "carbohydrateGrams": 9.51,
+        "proteinGrams": 8.41,
+        "fatGrams": 6.45
+      },
+      "caloriesQuartiles": [
+        97.5,
+        195.5
+      ],
+      "serving": {
+        "count": 62,
+        "amount": 200,
+        "nutrition": {
+          "calories": 196,
+          "carbohydrateGrams": 14.84,
+          "proteinGrams": 12.75,
+          "fatGrams": 7.92
+        },
+        "caloriesQuartiles": [
+          127.62,
+          350.62
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "code": "11",
+      "sourceName": "조림류",
+      "name": "조림류",
+      "count": 38,
+      "per100g": {
+        "calories": 142,
+        "carbohydrateGrams": 8.8,
+        "proteinGrams": 12.41,
+        "fatGrams": 4.84
+      },
+      "caloriesQuartiles": [
+        111,
+        207.5
+      ],
+      "serving": {
+        "count": 20,
+        "amount": 150,
+        "nutrition": {
+          "calories": 108.3,
+          "carbohydrateGrams": 11.56,
+          "proteinGrams": 10,
+          "fatGrams": 4.13
+        },
+        "caloriesQuartiles": [
+          71.62,
+          312.75
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "code": "12",
+      "sourceName": "튀김류",
+      "name": "튀김류",
+      "count": 41,
+      "per100g": {
+        "calories": 302,
+        "carbohydrateGrams": 20.57,
+        "proteinGrams": 12.59,
+        "fatGrams": 17.73
+      },
+      "caloriesQuartiles": [
+        252.5,
+        329.5
+      ],
+      "serving": {
+        "count": 19,
+        "amount": 200,
+        "nutrition": {
+          "calories": 498,
+          "carbohydrateGrams": 35.76,
+          "proteinGrams": 24.34,
+          "fatGrams": 26.59
+        },
+        "caloriesQuartiles": [
+          346,
+          646
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "code": "13",
+      "sourceName": "나물·숙채류",
+      "name": "나물류",
+      "count": 34,
+      "per100g": {
+        "calories": 82.5,
+        "carbohydrateGrams": 5.76,
+        "proteinGrams": 3.67,
+        "fatGrams": 4.57
+      },
+      "caloriesQuartiles": [
+        66.25,
+        97
+      ],
+      "serving": {
+        "count": 29,
+        "amount": 60,
+        "nutrition": {
+          "calories": 57,
+          "carbohydrateGrams": 3.73,
+          "proteinGrams": 2.16,
+          "fatGrams": 2.76
+        },
+        "caloriesQuartiles": [
+          36.75,
+          73.9
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "code": "14",
+      "sourceName": "생채·무침류",
+      "name": "무침류",
+      "count": 79,
+      "per100g": {
+        "calories": 75,
+        "carbohydrateGrams": 8.6,
+        "proteinGrams": 2.69,
+        "fatGrams": 2.09
+      },
+      "caloriesQuartiles": [
+        56,
+        121
+      ],
+      "serving": {
+        "count": 52,
+        "amount": 150,
+        "nutrition": {
+          "calories": 143.3,
+          "carbohydrateGrams": 12.35,
+          "proteinGrams": 4.07,
+          "fatGrams": 3.01
+        },
+        "caloriesQuartiles": [
+          61,
+          222.75
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "code": "15",
+      "sourceName": "김치류",
+      "name": "김치류",
+      "count": 32,
+      "per100g": {
+        "calories": 37.5,
+        "carbohydrateGrams": 6.23,
+        "proteinGrams": 1.96,
+        "fatGrams": 0.58
+      },
+      "caloriesQuartiles": [
+        30,
+        58.75
+      ],
+      "serving": {
+        "count": 11,
+        "amount": 50,
+        "nutrition": {
+          "calories": 27,
+          "carbohydrateGrams": 3.95,
+          "proteinGrams": 1.34,
+          "fatGrams": 0.61
+        },
+        "caloriesQuartiles": [
+          20,
+          35.5
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "code": "02",
+      "sourceName": "빵 및 과자류",
+      "name": "빵·과자류",
+      "count": 109,
+      "per100g": {
+        "calories": 251,
+        "carbohydrateGrams": 44.01,
+        "proteinGrams": 6.78,
+        "fatGrams": 6.45
+      },
+      "caloriesQuartiles": [
+        220,
+        318.5
+      ],
+      "serving": {
+        "count": 37,
+        "amount": 120,
+        "nutrition": {
+          "calories": 367.2,
+          "carbohydrateGrams": 39.95,
+          "proteinGrams": 7.34,
+          "fatGrams": 12.07
+        },
+        "caloriesQuartiles": [
+          221.2,
+          518.25
+        ]
+      }
+    }
+  ]
+}

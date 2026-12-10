@@ -68,22 +68,13 @@
       "llm": { "food": "소주", "portion": { "amount": 1000, "unit": "g" } },
       "expect": { "maxQuestions": 0, "drink": true, "units": ["병"], "amount": { "units": ["mL", "g"], "min": 300, "max": 370 }, "kcal": { "min": 280, "max": 450 } }
     },
-    {
-      "id": "M02", "input": "숯불쭈꾸미 1인분",
-      "llm": { "food": "숯불쭈꾸미", "portion": { "amount": 250 } },
-      "expect": { "kind": "general", "nameContains": ["주꾸미"], "amount": { "units": ["g"], "min": 150, "max": 400 }, "kcal": { "min": 80, "max": 350 } }
-    },
+    {"id": "M02", "input": "숯불쭈꾸미 1인분", "llm": {"food": "숯불쭈꾸미", "portion": {"amount": 250}}, "expect": {"kind": "general", "nameContains": ["주꾸미"], "amount": {"units": ["g"], "min": 150, "max": 400}, "kcal": {"min": 80, "max": 350}, "questionsInclude": ["가까운 음식을 골라 주세요 → 주꾸미, 생것"]}, "note": "2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 주꾸미 생것은 1인분 무게 자료가 없어 ‘1인분 기준’ 칸 → 수량 질문(1인분)으로 간다. 이전 기대: {\"kind\": \"general\", \"nameContains\": [\"주꾸미\"], \"amount\": {\"units\": [\"g\"], \"min\": 150, \"max\": 400}, \"kcal\": {\"min\": 80, \"max\": 350}} 2026-12-10 2차(#63): 칸을 고르면 4b 전 비슷한 음식 질문 수락과 같은 흐름(모델 분량 250g)이라 수량 질문이 없다. 1차에 넣은 choose \"1인분\"을 뺌(1624와 같은 결과)."},
     {
       "id": "M03", "input": "냉동삼겹살 1인분", "note": "2026-11-15 기준 정정: 삼겹살 1인분 = 조리 전 생고기 170g × 생삼겹살 영양값",
       "llm": { "food": "냉동삼겹살", "portion": { "amount": 200 } },
       "expect": { "kind": "general", "nameContains": ["삼겹살"], "amount": { "units": ["g"], "min": 150, "max": 300 }, "kcal": { "min": 450, "max": 700 } }
     },
-    {
-      "id": "M04", "input": "치즈폭탄계란찜 반", "note": "기존 정상 동작 회귀 확인(0.5인분)",
-      "llm": { "food": "치즈폭탄계란찜", "portion": { "amount": 200 },
-               "estimate": { "referenceFood": "달걀찜", "amount": 200, "amountUnit": "g", "calories": 120, "carbohydrate": 3, "protein": 9, "fat": 8, "ingredients": "달걀, 치즈" } },
-      "expect": { "count": 0.5, "units": ["인분"], "kcal": { "min": 30, "max": 400 } }
-    },
+    {"id": "M04", "input": "치즈폭탄계란찜 반", "note": "기존 정상 동작 회귀 확인(0.5인분) 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. DB 후보가 없어 종류(찜류) 기준 추정 반 인분(170.8mL의 절반 × 82kcal/100mL). 이전 기대: {\"count\": 0.5, \"units\": [\"인분\"], \"kcal\": {\"min\": 30, \"max\": 400}}", "llm": {"food": "치즈폭탄계란찜", "portion": {"amount": 200}, "estimate": {"referenceFood": "달걀찜", "amount": 200, "amountUnit": "g", "calories": 120, "carbohydrate": 3, "protein": 9, "fat": 8, "ingredients": "달걀, 치즈"}, "category": "찜류"}, "expect": {"maxQuestions": 1, "questionsInclude": ["가까운 음식을 골라 주세요 → 찜류 기준 추정"], "sourceContains": "찜류 자료 가운데 값 기준", "count": 0.5, "units": ["인분"], "kcal": {"min": 30, "max": 400}}},
     {
       "id": "M05", "input": "맥주 한캔", "note": "LLM이 1,000mL로 답한 경우 재현. 캔 1개 약 355mL",
       "llm": { "food": "맥주", "portion": { "amount": 1000 } },
@@ -194,11 +185,7 @@
       "llm": { "food": "직화낙지볶음", "portion": { "amount": 200 } },
       "expect": { "kind": "general", "nameContains": ["낙지볶음"], "amount": { "units": ["g"], "min": 190, "max": 210 }, "kcal": { "min": 170, "max": 195 } }
     },
-    {
-      "id": "M33", "input": "숯불오징어 1인분", "note": "숯불: 구이 음식 > 원재료 구운것 > 생것. 국·탕·조림·전·찜으로 연결되지 않음. 2026-11-17 정정: 연결 항목의 종류와 이름만 본다. 이전 분량·열량 범위(190~210g, 200~230kcal)는 가짜 해석기의 분량 답(200g)에서 나온 값이라 근거가 아니어서 뺌(5f068ef에서 M35에 한 것과 같은 방식)",
-      "llm": { "food": "숯불오징어", "portion": { "amount": 200 } },
-      "expect": { "kind": "general", "nameContains": ["오징어", "구운것"], "nameExcludes": ["국", "탕", "조림", "전", "찜"] }
-    },
+    {"id": "M33", "input": "숯불오징어 1인분", "note": "숯불: 구이 음식 > 원재료 구운것 > 생것. 국·탕·조림·전·찜으로 연결되지 않음. 2026-11-17 정정: 연결 항목의 종류와 이름만 본다. 이전 분량·열량 범위(190~210g, 200~230kcal)는 가짜 해석기의 분량 답(200g)에서 나온 값이라 근거가 아니어서 뺌(5f068ef에서 M35에 한 것과 같은 방식) 2026-12-10 2차(#63): 칸을 고른 뒤 수량 질문이 다시 나와 0.5인분 108kcal가 된 문제(4b 1차)를 막으려고 kcal 범위를 넣음. 1624 결과 1인분 200g 216kcal 기준 ±약 3%.", "llm": {"food": "숯불오징어", "portion": {"amount": 200}}, "expect": {"kind": "general", "nameContains": ["오징어", "구운것"], "nameExcludes": ["국", "탕", "조림", "전", "찜"], "kcal": {"min": 210, "max": 222}}},
     {
       "id": "M34", "input": "숯불장어 1인분", "note": "숯불: 구이 음식 우선. 2026-11-17 정정: 연결 항목의 종류와 이름만 본다. 이전 분량·열량 범위(190~210g, 540~620kcal)는 가짜 해석기의 분량 답(200g)에서 나온 값이라 근거가 아니어서 뺌(5f068ef에서 M35에 한 것과 같은 방식)",
       "llm": { "food": "숯불장어", "portion": { "amount": 200 } },
@@ -419,11 +406,7 @@
       "llm": { "food": "신라면", "searchTerms": ["라면", "라면 국물"] },
       "expect": { "maxQuestions": 1, "assumedQuantity": true, "basis": "package", "units": ["개"], "count": 1, "amount": { "units": ["g"], "min": 115, "max": 125 }, "kcal": { "min": 480, "max": 520 } }
     },
-    {
-      "id": "M72", "input": "텐동 1인분", "note": "실기기 기록 재현(2026-11-23, #39). 2026-11-24(#41)부터 모델 검색어 '떡볶이, 오징어'의 후보가 입력과 겹치지 않으면 비슷한 음식 질문 없이 영양 추정으로 가고, 추정 기준 음식(새우튀김)이 입력에 없어도 재료 질문(선택지 0개) 없이 '텐동'으로 AI 추정 기록한다. 이전 기대: 목록에 없어요 → 재료 질문 답 '새우튀김, 밥' → 질문 3회 이하. 분량·열량은 가짜 해석기 추정값이라 기대값에 넣지 않음",
-      "llm": { "food": "텐동", "searchTerms": ["떡볶이", "오징어"], "estimate": { "referenceFood": "새우튀김", "amount": 350, "amountUnit": "g", "calories": 180, "carbohydrate": 25, "protein": 7, "fat": 6, "ingredients": "밥, 새우튀김, 채소튀김, 소스" } },
-      "expect": { "maxQuestions": 0, "kind": "general", "nameContains": ["텐동"], "nameExcludes": ["떡볶이"], "questionsExclude": ["떡볶이", "오징어", "재료"], "basis": "aiEstimated" }
-    },
+    {"id": "M72", "input": "텐동 1인분", "note": "실기기 기록 재현(2026-11-23, #39). 2026-11-24(#41)부터 모델 검색어 '떡볶이, 오징어'의 후보가 입력과 겹치지 않으면 비슷한 음식 질문 없이 영양 추정으로 가고, 추정 기준 음식(새우튀김)이 입력에 없어도 재료 질문(선택지 0개) 없이 '텐동'으로 AI 추정 기록한다. 이전 기대: 목록에 없어요 → 재료 질문 답 '새우튀김, 밥' → 질문 3회 이하. 분량·열량은 가짜 해석기 추정값이라 기대값에 넣지 않음 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. DB 후보가 없어 모델이 종류(밥류)를 고르고 종류 기준 추정 칸을 고른다. 이전 기대: {\"maxQuestions\": 0, \"kind\": \"general\", \"nameContains\": [\"텐동\"], \"nameExcludes\": [\"떡볶이\"], \"questionsExclude\": [\"떡볶이\", \"오징어\", \"재료\"], \"basis\": \"aiEstimated\"} 2026-12-10 2차(#63): 종류 기준 추정을 g 자료 1인분 값 가운데 값으로 다시 만듦. 밥류 1인분 489.55kcal. 1차 기대 kcal: {\"min\": 440, \"max\": 450}", "llm": {"food": "텐동", "searchTerms": ["떡볶이", "오징어"], "estimate": {"referenceFood": "새우튀김", "amount": 350, "amountUnit": "g", "calories": 180, "carbohydrate": 25, "protein": 7, "fat": 6, "ingredients": "밥, 새우튀김, 채소튀김, 소스"}, "category": "밥류"}, "expect": {"maxQuestions": 1, "kind": "general", "recordedName": "텐동", "nameExcludes": ["떡볶이"], "questionsExclude": ["떡볶이", "오징어", "재료"], "questionsInclude": ["가까운 음식을 골라 주세요 → 밥류 기준 추정"], "sourceContains": "밥류 자료 가운데 값 기준", "units": ["인분"], "count": 1, "kcal": {"min": 485, "max": 495}}},
     {
       "id": "M73", "input": "멸균유 200g", "note": "후보 순서(2026-11-23, #39): 실기기 '흰우유'에서 모델 검색어 '우유, 흰 우유'로 모은 후보 중 이름이 같은 원재료 '우유'가 6번째였고 모델이 1번 '우유 딸기'를 골랐다. 원인은 후보 정렬이 분류 '음식'을 원재료보다 앞에 둔 것. 이름이 입력이나 검색어와 정확히 같은 일반 음식을 맨 앞에 둔다. DB에 없는 이름(멸균유)으로 같은 검색어 경로를 재현. 농진청 우유 100g당 67kcal × 2 = 134kcal ±5% → 127~141",
       "llm": { "food": "멸균유", "searchTerms": ["우유", "흰 우유"] },
@@ -479,32 +462,19 @@
       "llm": { "food": "흰우유" },
       "expect": { "maxQuestions": 0, "units": ["잔"], "amount": { "units": ["mL"], "min": 199, "max": 201 }, "kcal": { "min": 127, "max": 141 } }
     },
-    {
-      "id": "M84", "input": "텐동", "note": "실기기 기록 재현(2026-11-24, #41): 검색어 '떡볶이, 오징어' → 비슷한 음식 질문(떡볶이) → 목록에 없어요 → 영양 추정(기준 음식 김밥) → 선택지 0개 재료 질문에서 막힘. 지금은 떡볶이·재료 질문 없이 AI 추정. 수량이 없어 수량 선택 질문 1회(1인분 선택)",
-      "llm": { "food": "텐동", "searchTerms": ["떡볶이", "오징어"], "estimate": { "referenceFood": "김밥", "amount": 350, "amountUnit": "g", "calories": 180, "carbohydrate": 25, "protein": 8, "fat": 12, "ingredients": "밥, 채소, 소스" } },
-      "choose": "1인분",
-      "expect": { "maxQuestions": 1, "kind": "general", "nameContains": ["텐동"], "questionsExclude": ["떡볶이", "오징어", "재료"], "basis": "aiEstimated", "units": ["인분"], "count": 1 }
-    },
+    {"id": "M84", "input": "텐동", "note": "실기기 기록 재현(2026-11-24, #41): 검색어 '떡볶이, 오징어' → 비슷한 음식 질문(떡볶이) → 목록에 없어요 → 영양 추정(기준 음식 김밥) → 선택지 0개 재료 질문에서 막힘. 지금은 떡볶이·재료 질문 없이 AI 추정. 수량이 없어 수량 선택 질문 1회(1인분 선택) 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 수량이 없으면 종류 기준 추정 칸도 1인분으로 가정해 바로 기록한다(수량 질문 없음). 이전 기대: {\"maxQuestions\": 1, \"kind\": \"general\", \"nameContains\": [\"텐동\"], \"questionsExclude\": [\"떡볶이\", \"오징어\", \"재료\"], \"basis\": \"aiEstimated\", \"units\": [\"인분\"], \"count\": 1}", "llm": {"food": "텐동", "searchTerms": ["떡볶이", "오징어"], "estimate": {"referenceFood": "김밥", "amount": 350, "amountUnit": "g", "calories": 180, "carbohydrate": 25, "protein": 8, "fat": 12, "ingredients": "밥, 채소, 소스"}, "category": "밥류"}, "expect": {"maxQuestions": 1, "kind": "general", "recordedName": "텐동", "questionsExclude": ["떡볶이", "오징어", "재료"], "questionsInclude": ["가까운 음식을 골라 주세요 → 밥류 기준 추정"], "sourceContains": "밥류 자료 가운데 값 기준", "assumedQuantity": true, "units": ["인분"], "count": 1}},
     {
       "id": "M85", "input": "반찬 1인분", "note": "#41 작업 A: 무엇인지 정해지지 않은 반찬은 '어떤 반찬을 드셨나요?'(선택지 0개) 대신 모델 영양 추정으로 기록",
       "llm": { "food": "반찬", "estimate": { "referenceFood": "나물", "amount": 70, "amountUnit": "g", "calories": 80, "carbohydrate": 8, "protein": 3, "fat": 4, "ingredients": "나물, 양념" } },
       "expect": { "maxQuestions": 0, "nameContains": ["반찬"], "questionsExclude": ["어떤 반찬"], "basis": "aiEstimated" }
     },
-    {
-      "id": "M86", "input": "고등어구이 정식", "note": "#41 작업 A: 정식·세트는 구성을 글로 묻지 않고(선택지 0개) 이름 하나의 음식으로 처리. DB에 같은 이름이 없으면 모델 영양 추정",
-      "llm": { "food": "고등어구이 정식", "estimate": { "referenceFood": "고등어구이", "amount": 550, "amountUnit": "g", "calories": 150, "carbohydrate": 15, "protein": 10, "fat": 6, "ingredients": "고등어구이, 밥, 국, 반찬" } },
-      "expect": { "maxQuestions": 1, "questionsExclude": ["어떤 음식이 있었나요"] }
-    },
+    {"id": "M86", "input": "고등어구이 정식", "note": "#41 작업 A: 정식·세트는 구성을 글로 묻지 않고(선택지 0개) 이름 하나의 음식으로 처리. DB에 같은 이름이 없으면 모델 영양 추정 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 정식도 이름 하나의 음식으로 보고 종류(구이류) 기준 추정. 이전 기대: {\"maxQuestions\": 1, \"questionsExclude\": [\"어떤 음식이 있었나요\"]}", "llm": {"food": "고등어구이 정식", "estimate": {"referenceFood": "고등어구이", "amount": 550, "amountUnit": "g", "calories": 150, "carbohydrate": 15, "protein": 10, "fat": 6, "ingredients": "고등어구이, 밥, 국, 반찬"}, "category": "구이류"}, "expect": {"maxQuestions": 1, "questionsExclude": ["어떤 음식이 있었나요"], "questionsInclude": ["가까운 음식을 골라 주세요 → 구이류 기준 추정"], "sourceContains": "구이류 자료 가운데 값 기준"}},
     {
       "id": "M87", "input": "카라멜마끼아또", "note": "실기기 기록 재현(2026-11-24, #41): 모델 음식 추출이 '냉동삼겹살, 숯불쭈꾸미, 야사이시오라멘, 카라멜마키아또'(앞의 셋은 지시문 예시 이름)라 오류 invalidResult. 지금은 참고표 별칭과 정확히 같은 입력이라 모델 추출 없이 카페 음료 데이터로 기록(작업 C). 1잔 355g, 커피 카라멜마끼아토 100g당 81kcal → 287.6kcal ±5%",
       "llm": { "rawFoods": ["냉동삼겹살", "숯불쭈꾸미", "야사이시오라멘", "카라멜마키아또"] },
       "expect": { "maxQuestions": 0, "items": ["카라멜마키아또"], "units": ["잔"], "amount": { "units": ["g"], "min": 354, "max": 356 }, "kcal": { "min": 273, "max": 302 } }
     },
-    {
-      "id": "M89", "input": "텐동 1인분", "note": "#41 작업 D: 모델이 원문에 없는 이름만 돌려주면(지시문 예시 이름) 모두 버리고 원문을 음식 하나로 보고 계속한다. 오류 없이 텐동 1인분 AI 추정",
-      "llm": { "rawFoods": ["냉동삼겹살", "숯불쭈꾸미", "야사이시오라멘"], "estimate": { "referenceFood": "새우튀김", "amount": 350, "amountUnit": "g", "calories": 180, "carbohydrate": 25, "protein": 7, "fat": 6, "ingredients": "밥, 새우튀김, 소스" } },
-      "expect": { "maxQuestions": 0, "items": ["텐동"], "basis": "aiEstimated", "units": ["인분"], "count": 1 }
-    },
+    {"id": "M89", "input": "텐동 1인분", "note": "#41 작업 D: 모델이 원문에 없는 이름만 돌려주면(지시문 예시 이름) 모두 버리고 원문을 음식 하나로 보고 계속한다. 오류 없이 텐동 1인분 AI 추정 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 원문을 음식 하나로 보고 계속한 뒤 종류 기준 추정. 이전 기대: {\"maxQuestions\": 0, \"items\": [\"텐동\"], \"basis\": \"aiEstimated\", \"units\": [\"인분\"], \"count\": 1}", "llm": {"rawFoods": ["냉동삼겹살", "숯불쭈꾸미", "야사이시오라멘"], "estimate": {"referenceFood": "새우튀김", "amount": 350, "amountUnit": "g", "calories": 180, "carbohydrate": 25, "protein": 7, "fat": 6, "ingredients": "밥, 새우튀김, 소스"}, "category": "밥류"}, "expect": {"maxQuestions": 1, "items": ["텐동"], "questionsInclude": ["가까운 음식을 골라 주세요 → 밥류 기준 추정"], "sourceContains": "밥류 자료 가운데 값 기준", "units": ["인분"], "count": 1}},
     {
       "id": "M90", "input": "오늘 저녁에 김치찌개 먹었어", "note": "#41 작업 D: 모델이 예시 이름 셋과 원문 음식을 함께 돌려주면 원문에 없는 셋만 버린다",
       "llm": { "rawFoods": ["냉동삼겹살", "김치찌개", "숯불쭈꾸미"] },
@@ -552,11 +522,7 @@
       "llm": { "food": "순두부찌개", "fail": ["foods"] },
       "expect": { "maxQuestions": 1, "nameContains": ["순두부찌개"] }
     },
-    {
-      "id": "M99", "input": "텐동 1인분", "note": "#41 작업 G(검색어 실패): 검색어 단계가 실패하면 검색어 없이 계속 → 영양 추정 기록",
-      "llm": { "food": "텐동", "fail": ["searchTerms"], "estimate": { "referenceFood": "새우튀김", "amount": 350, "amountUnit": "g", "calories": 180, "carbohydrate": 25, "protein": 7, "fat": 6, "ingredients": "밥, 새우튀김, 소스" } },
-      "expect": { "maxQuestions": 0, "nameContains": ["텐동"], "basis": "aiEstimated" }
-    },
+    {"id": "M99", "input": "텐동 1인분", "note": "#41 작업 G(검색어 실패): 검색어 단계가 실패하면 검색어 없이 계속 → 영양 추정 기록 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 검색어 단계 실패 뒤에도 종류 기준 추정으로 기록. 이전 기대: {\"maxQuestions\": 0, \"nameContains\": [\"텐동\"], \"basis\": \"aiEstimated\"}", "llm": {"food": "텐동", "fail": ["searchTerms"], "estimate": {"referenceFood": "새우튀김", "amount": 350, "amountUnit": "g", "calories": 180, "carbohydrate": 25, "protein": 7, "fat": 6, "ingredients": "밥, 새우튀김, 소스"}, "category": "밥류"}, "expect": {"maxQuestions": 1, "recordedName": "텐동", "questionsInclude": ["가까운 음식을 골라 주세요 → 밥류 기준 추정"], "sourceContains": "밥류 자료 가운데 값 기준"}},
     {
       "id": "M100", "input": "순두부찌개 1인분", "note": "#41 작업 G(후보 선택 실패): 후보 선택 단계가 실패하면 첫 후보(같은 이름이 앞)로 계속",
       "llm": { "food": "순두부찌개", "fail": ["assess"] },
@@ -567,16 +533,8 @@
       "llm": { "food": "순대국밥", "fail": ["portion"] },
       "expect": { "maxQuestions": 2, "nameContains": ["순대국밥"] }
     },
-    {
-      "id": "M102", "input": "텐동 1인분", "note": "#41 작업 G(영양 추정 실패): DB 자료가 없고 영양 추정 단계도 실패하면 쓸 수 있는 경로가 없어 오류 화면",
-      "llm": { "food": "텐동", "fail": ["estimate"] },
-      "expect": { "errorContains": "식사를 분석하지 못했어요" }
-    },
-    {
-      "id": "M103", "input": "텐동 1인분", "note": "#41 작업 G(모든 단계 실패): 음식 추출 실패 → 원문 '텐동 1인분'으로 계속 → 검색어·후보 선택 실패도 넘김 → 영양 추정 실패 → 오류 화면",
-      "llm": { "food": "텐동", "fail": ["foods", "searchTerms", "assess", "portion", "estimate"] },
-      "expect": { "errorContains": "식사를 분석하지 못했어요" }
-    },
+    {"id": "M102", "input": "텐동 1인분", "note": "#41 작업 G(영양 추정 실패): DB 자료가 없고 영양 추정 단계도 실패하면 쓸 수 있는 경로가 없어 오류 화면 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 영양 추정 단계가 없어지고 종류 분류 단계가 실패하면 직접 검색하기 칸만 나온다(검색에서 고르지 않으면 못 찾음 오류). 이전 기대: {\"errorContains\": \"식사를 분석하지 못했어요\"}", "llm": {"food": "텐동", "fail": ["category"]}, "expect": {"questionsInclude": ["가까운 음식을 골라 주세요 → 직접 검색하기"], "errorContains": "영양정보를 찾지 못했어요"}},
+    {"id": "M103", "input": "텐동 1인분", "note": "#41 작업 G(모든 단계 실패): 음식 추출 실패 → 원문 '텐동 1인분'으로 계속 → 검색어·후보 선택 실패도 넘김 → 영양 추정 실패 → 오류 화면 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 영양 추정 단계가 없어지고 종류 분류 단계가 실패하면 직접 검색하기 칸만 나온다(검색에서 고르지 않으면 못 찾음 오류). 이전 기대: {\"errorContains\": \"식사를 분석하지 못했어요\"}", "llm": {"food": "텐동", "fail": ["foods", "searchTerms", "assess", "portion", "category"]}, "expect": {"questionsInclude": ["가까운 음식을 골라 주세요 → 직접 검색하기"], "errorContains": "영양정보를 찾지 못했어요"}},
     {
       "id": "M104", "input": "오늘 점심에 친구랑 김치찌기 먹고 아메리카노 마셨어", "note": "실기기 기록 재현(2026-11-24, #41 작업 N·J): 모델 추출이 '김치찌기' 하나뿐이라 아메리카노가 빠졌고, 비슷한 음식 질문에서 김치찌개를 골라도 기록 이름이 '김치찌기'였다. 지금: 찌기 → 찌개 맞춤법 변형으로 김치찌개, 원문 단어 보충으로 아메리카노(조사·어미 데이터로 '먹고'·'마셨어' 제외, '친구랑'은 음식 아님)",
       "llm": { "rawFoods": ["김치찌기"] },
@@ -597,36 +555,16 @@
       "llm": { "rawFoods": ["냉동삼겹살", "숯불쭈꾸미", "야사이시오라멘", "딸기라떼"], "portion": { "amount": 300 } },
       "expect": { "maxQuestions": 1, "items": ["딸기라떼"], "foodID": "P109-801080100-4349", "questionsExclude": ["이 제품을 드셨나요"], "amount": { "units": ["g"], "min": 299, "max": 301 }, "kcal": { "min": 224, "max": 247 } }
     },
-    {
-      "id": "M107", "input": "텐동", "note": "실기기 기록 재현(2026-11-24, #41 2차 A): 모델 영양 추정 '가능 true, 기준 음식 김밥, 100g당 220kcal 탄 40 단 5 지 15' 뒤 실제 해석기의 '기준 음식이 입력에 있어야 함' 조건으로 추정이 버려져 오류 화면. 지금은 질문 없이 '텐동 · AI 추정'. 탄단지 열량(315kcal)이 220kcal와 맞지 않아 열량 그대로 탄단지를 같은 비율로 맞춤. 1인분 분량 300g은 가정값(실기기 기록에 없음)",
-      "llm": { "food": "텐동", "searchTerms": ["떡볶이", "오징어"], "estimate": { "referenceFood": "김밥", "amount": 300, "amountUnit": "g", "calories": 220, "carbohydrate": 40, "protein": 5, "fat": 15, "ingredients": "밥, 채소, 소스" } },
-      "expect": { "maxQuestions": 0, "exactNames": ["텐동"], "basis": "aiEstimated", "sourceContains": "AI 영양 추정", "assumedQuantity": true, "units": ["인분"], "count": 1, "kcal": { "min": 655, "max": 665 } }
-    },
-    {
-      "id": "M108", "input": "버거킹 와퍼", "note": "실기기 기록 재현(2026-11-24, #41 2차 A): 기준 음식 '햄버거'가 입력에 없어 추정이 버려지고 오류 화면. 영양값·분량(100g당 250kcal, 1인분 280g)은 가정값(실기기 기록에는 기준 음식만 있음)",
-      "llm": { "food": "버거킹 와퍼", "estimate": { "referenceFood": "햄버거", "amount": 280, "amountUnit": "g", "calories": 250, "carbohydrate": 20, "protein": 12, "fat": 13, "ingredients": "빵, 소고기 패티, 채소" } },
-      "expect": { "maxQuestions": 0, "nameContains": ["와퍼"], "basis": "aiEstimated", "sourceContains": "AI 영양 추정" }
-    },
+    {"id": "M107", "input": "텐동", "note": "실기기 기록 재현(2026-11-24, #41 2차 A): 모델 영양 추정 '가능 true, 기준 음식 김밥, 100g당 220kcal 탄 40 단 5 지 15' 뒤 실제 해석기의 '기준 음식이 입력에 있어야 함' 조건으로 추정이 버려져 오류 화면. 지금은 질문 없이 '텐동 · AI 추정'. 탄단지 열량(315kcal)이 220kcal와 맞지 않아 열량 그대로 탄단지를 같은 비율로 맞춤. 1인분 분량 300g은 가정값(실기기 기록에 없음) 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. AI 영양값 대신 밥류 가운데 값(118kcal/100mL × 377.85mL). 이전 기대: {\"maxQuestions\": 0, \"exactNames\": [\"텐동\"], \"basis\": \"aiEstimated\", \"sourceContains\": \"AI 영양 추정\", \"assumedQuantity\": true, \"units\": [\"인분\"], \"count\": 1, \"kcal\": {\"min\": 655, \"max\": 665}} 2026-12-10 2차(#63): 종류 기준 추정을 g 자료 1인분 값 가운데 값으로 다시 만듦. 밥류 1인분 489.55kcal. 1차 기대 kcal: {\"min\": 440, \"max\": 450}", "llm": {"food": "텐동", "searchTerms": ["떡볶이", "오징어"], "estimate": {"referenceFood": "김밥", "amount": 300, "amountUnit": "g", "calories": 220, "carbohydrate": 40, "protein": 5, "fat": 15, "ingredients": "밥, 채소, 소스"}, "category": "밥류"}, "expect": {"maxQuestions": 1, "exactNames": ["텐동"], "questionsInclude": ["가까운 음식을 골라 주세요 → 밥류 기준 추정"], "sourceContains": "밥류 자료 가운데 값 기준", "sourceExcludes": ["AI 영양 추정"], "assumedQuantity": true, "units": ["인분"], "count": 1, "kcal": {"min": 485, "max": 495}}},
+    {"id": "M108", "input": "버거킹 와퍼", "note": "실기기 기록 재현(2026-11-24, #41 2차 A): 기준 음식 '햄버거'가 입력에 없어 추정이 버려지고 오류 화면. 영양값·분량(100g당 250kcal, 1인분 280g)은 가정값(실기기 기록에는 기준 음식만 있음) 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 종류(빵·과자류) 기준 추정. 이전 기대: {\"maxQuestions\": 0, \"nameContains\": [\"와퍼\"], \"basis\": \"aiEstimated\", \"sourceContains\": \"AI 영양 추정\"}", "llm": {"food": "버거킹 와퍼", "estimate": {"referenceFood": "햄버거", "amount": 280, "amountUnit": "g", "calories": 250, "carbohydrate": 20, "protein": 12, "fat": 13, "ingredients": "빵, 소고기 패티, 채소"}, "category": "빵·과자류"}, "expect": {"maxQuestions": 1, "nameContains": ["와퍼"], "questionsInclude": ["가까운 음식을 골라 주세요 → 빵·과자류 기준 추정"], "sourceContains": "빵·과자류 자료 가운데 값 기준", "sourceExcludes": ["AI 영양 추정"]}},
     {
       "id": "M109", "input": "양꼬치", "note": "실기기 기록 재현(2026-11-24, #41 2차 A): 기준 음식 '오징어'가 입력에 없어 추정이 버려지고 오류 화면. 지금은 참고표 양꼬치(농진청 어린양고기 어깨 구운것, 100g당 276kcal)와 1인분 10꼬치(1꼬치 25g, 내부 기준)로 수량 없음 → 10꼬치 250g 690kcal (2026-12-08 사용자 결정: 양꼬치 DB 연결, AI 추정 검사는 M218로 옮김)",
       "llm": { "food": "양꼬치", "estimate": { "referenceFood": "오징어", "amount": 200, "amountUnit": "g", "calories": 230, "carbohydrate": 3, "protein": 20, "fat": 15, "ingredients": "양고기, 향신료" } },
       "expect": { "maxQuestions": 0, "exactNames": ["양꼬치"], "foodID": "RDA-I037001D239i", "count": 10, "assumedQuantity": true, "amount": { "units": ["g"], "min": 249, "max": 251 }, "kcal": { "min": 685, "max": 695 } }
     },
-    {
-      "id": "M218", "input": "무사카", "note": "M109에서 옮긴 AI 영양 추정 경로 검사(2026-12-08 사용자 결정): 기준 음식 '오징어'가 입력에 없어도 추정이 버려지지 않고 기록. 무사카는 음식 DB 이름·검색 이름·업체명(무사카·무싸카·moussaka)과 참고표·개당 무게·데이터 파일에 없다. 영양값·분량(100g당 230kcal, 1인분 200g)은 M109와 같은 가정값",
-      "llm": { "food": "무사카", "estimate": { "referenceFood": "오징어", "amount": 200, "amountUnit": "g", "calories": 230, "carbohydrate": 3, "protein": 20, "fat": 15, "ingredients": "가지, 다진 고기, 향신료" } },
-      "expect": { "maxQuestions": 0, "exactNames": ["무사카"], "basis": "aiEstimated", "sourceContains": "AI 영양 추정" }
-    },
-    {
-      "id": "M110", "input": "포케", "note": "실기기 기록 재현(2026-11-24, #41 2차 A): 모델 검색어 'fish cake, pan-fried', 기준 음식 'fish', 재료가 영어. 추정이 버려져 오류 화면. 지금은 기록하고 영어 재료는 출처에 내보내지 않음. 영양값·분량(100g당 150kcal, 1인분 350g)은 가정값",
-      "llm": { "food": "포케", "searchTerms": ["fish cake, pan-fried"], "estimate": { "referenceFood": "fish", "amount": 350, "amountUnit": "g", "calories": 150, "carbohydrate": 20, "protein": 9, "fat": 4, "ingredients": "fish, sliced fish, rice" } },
-      "expect": { "maxQuestions": 0, "exactNames": ["포케"], "basis": "aiEstimated", "sourceContains": "AI 영양 추정", "sourceExcludes": ["fish", "rice"] }
-    },
-    {
-      "id": "M111", "input": "연어덮밥", "note": "실기기 기록 재현(2026-11-24, #41 2차 B·C·F): 검색어 '연어덮밥, 연어밥' → 영양 추정(기준 음식 연어, 100g당 350kcal) → 분량 450g → 수량 질문 → 다시 모델 전체 호출 → 양 확인(1,575kcal). 지금: 수량 질문 없이 1그릇이 아닌 1인분 가정, '덮밥'으로 끝나는 DB 일반 음식(브랜드 없는 음식, 같은 이름·단위는 하나) 13개 100당 열량 중간값 101kcal의 1.5배인 151.5kcal로 상한 → 450g 681.8kcal(이전 1,575kcal). 탄단지(45·14·13)는 가정값",
-      "llm": { "food": "연어덮밥", "searchTerms": ["연어덮밥", "연어밥"], "estimate": { "referenceFood": "연어", "amount": 450, "amountUnit": "g", "calories": 350, "carbohydrate": 45, "protein": 14, "fat": 13, "ingredients": "밥, 연어, 소스" } },
-      "expect": { "maxQuestions": 0, "questionsExclude": ["얼마나 드셨나요", "열량이 높게"], "exactNames": ["연어덮밥"], "basis": "aiEstimated", "assumedQuantity": true, "kcal": { "min": 675, "max": 690 } }
-    },
+    {"id": "M218", "input": "무사카", "note": "M109에서 옮긴 AI 영양 추정 경로 검사(2026-12-08 사용자 결정): 기준 음식 '오징어'가 입력에 없어도 추정이 버려지지 않고 기록. 무사카는 음식 DB 이름·검색 이름·업체명(무사카·무싸카·moussaka)과 참고표·개당 무게·데이터 파일에 없다. 영양값·분량(100g당 230kcal, 1인분 200g)은 M109와 같은 가정값 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 모델이 종류를 고르지 못하면(0) 직접 검색하기 칸만 나온다. 테스트는 검색에서 고르지 않은 경우라 기록하지 못함. 이전 기대: {\"maxQuestions\": 0, \"exactNames\": [\"무사카\"], \"basis\": \"aiEstimated\", \"sourceContains\": \"AI 영양 추정\"}", "llm": {"food": "무사카", "estimate": {"referenceFood": "오징어", "amount": 200, "amountUnit": "g", "calories": 230, "carbohydrate": 3, "protein": 20, "fat": 15, "ingredients": "가지, 다진 고기, 향신료"}}, "expect": {"maxQuestions": 1, "questionsInclude": ["가까운 음식을 골라 주세요 → 직접 검색하기"], "errorContains": "영양정보를 찾지 못했어요"}},
+    {"id": "M110", "input": "포케", "note": "실기기 기록 재현(2026-11-24, #41 2차 A): 모델 검색어 'fish cake, pan-fried', 기준 음식 'fish', 재료가 영어. 추정이 버려져 오류 화면. 지금은 기록하고 영어 재료는 출처에 내보내지 않음. 영양값·분량(100g당 150kcal, 1인분 350g)은 가정값 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 종류(밥류) 기준 추정. 영어 재료는 출처에 나오지 않음. 이전 기대: {\"maxQuestions\": 0, \"exactNames\": [\"포케\"], \"basis\": \"aiEstimated\", \"sourceContains\": \"AI 영양 추정\", \"sourceExcludes\": [\"fish\", \"rice\"]}", "llm": {"food": "포케", "searchTerms": ["fish cake, pan-fried"], "estimate": {"referenceFood": "fish", "amount": 350, "amountUnit": "g", "calories": 150, "carbohydrate": 20, "protein": 9, "fat": 4, "ingredients": "fish, sliced fish, rice"}, "category": "밥류"}, "expect": {"maxQuestions": 1, "exactNames": ["포케"], "questionsInclude": ["가까운 음식을 골라 주세요 → 밥류 기준 추정"], "sourceContains": "밥류 자료 가운데 값 기준", "sourceExcludes": ["fish", "rice", "AI 영양 추정"]}},
+    {"id": "M111", "input": "연어덮밥", "note": "실기기 기록 재현(2026-11-24, #41 2차 B·C·F): 검색어 '연어덮밥, 연어밥' → 영양 추정(기준 음식 연어, 100g당 350kcal) → 분량 450g → 수량 질문 → 다시 모델 전체 호출 → 양 확인(1,575kcal). 지금: 수량 질문 없이 1그릇이 아닌 1인분 가정, '덮밥'으로 끝나는 DB 일반 음식(브랜드 없는 음식, 같은 이름·단위는 하나) 13개 100당 열량 중간값 101kcal의 1.5배인 151.5kcal로 상한 → 450g 681.8kcal(이전 1,575kcal). 탄단지(45·14·13)는 가정값 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 종류(밥류) 기준 추정, 수량 없이 1인분 가정(118kcal/100mL × 377.85mL). 이전 기대: {\"maxQuestions\": 0, \"questionsExclude\": [\"얼마나 드셨나요\", \"열량이 높게\"], \"exactNames\": [\"연어덮밥\"], \"basis\": \"aiEstimated\", \"assumedQuantity\": true, \"kcal\": {\"min\": 675, \"max\": 690}} 2026-12-10 2차(#63): 종류 기준 추정을 g 자료 1인분 값 가운데 값으로 다시 만듦. 밥류 1인분 489.55kcal. 1차 기대 kcal: {\"min\": 440, \"max\": 450}", "llm": {"food": "연어덮밥", "searchTerms": ["연어덮밥", "연어밥"], "estimate": {"referenceFood": "연어", "amount": 450, "amountUnit": "g", "calories": 350, "carbohydrate": 45, "protein": 14, "fat": 13, "ingredients": "밥, 연어, 소스"}, "category": "밥류"}, "expect": {"maxQuestions": 1, "questionsExclude": ["얼마나 드셨나요", "열량이 높게"], "exactNames": ["연어덮밥"], "questionsInclude": ["가까운 음식을 골라 주세요 → 밥류 기준 추정"], "sourceContains": "밥류 자료 가운데 값 기준", "assumedQuantity": true, "kcal": {"min": 485, "max": 495}}},
     {
       "id": "M112", "input": "순대국밥", "note": "실기기 기록 재현(2026-11-24, #41 2차 B·D): DB '국밥 순대국밥'인데 비슷한 음식 질문 → 수량 질문 → 1인분 450g. 지금: '{분류어} {입력}' 이름은 같은 음식으로 보고 질문 없이 기록, 이름은 입력 그대로, 출처에 DB 이름",
       "llm": { "food": "순대국밥", "portion": { "amount": 450 } },
@@ -647,11 +585,7 @@
       "llm": { "food": "에너지드링크", "portion": { "amount": 250, "unit": "mL" } },
       "expect": { "maxQuestions": 1, "questionsExclude": ["얼마나 드셨나요"], "assumedQuantity": true, "count": 1 }
     },
-    {
-      "id": "M116", "input": "텐동 2인분", "note": "#41 2차 B·F: 영양 추정은 됐는데 분량 추정이 실패(portion 단계 실패)하면 이전에는 수량 질문을 내고 답한 뒤 모델 전체를 다시 불렀다. 지금은 묻지 않고 영양 기준량 100g을 1인분으로 계산(원문 2인분 → 200g)하고 안내",
-      "llm": { "food": "텐동", "fail": ["portion"], "estimate": { "referenceFood": "김밥", "amount": 300, "amountUnit": "g", "calories": 220, "carbohydrate": 30, "protein": 5, "fat": 9, "ingredients": "밥, 튀김, 소스" } },
-      "expect": { "maxQuestions": 0, "exactNames": ["텐동"], "units": ["인분"], "count": 2, "assumedQuantity": true, "amount": { "units": ["g"], "min": 199, "max": 201 }, "kcal": { "min": 435, "max": 445 } }
-    },
+    {"id": "M116", "input": "텐동 2인분", "note": "#41 2차 B·F: 영양 추정은 됐는데 분량 추정이 실패(portion 단계 실패)하면 이전에는 수량 질문을 내고 답한 뒤 모델 전체를 다시 불렀다. 지금은 묻지 않고 영양 기준량 100g을 1인분으로 계산(원문 2인분 → 200g)하고 안내 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 분량 단계가 실패해도 종류 기준 1인분 분량(377.85mL)을 쓴다. 2인분 → 755.7mL. 이전 기대: {\"maxQuestions\": 0, \"exactNames\": [\"텐동\"], \"units\": [\"인분\"], \"count\": 2, \"assumedQuantity\": true, \"amount\": {\"units\": [\"g\"], \"min\": 199, \"max\": 201}, \"kcal\": {\"min\": 435, \"max\": 445}} 2026-12-10 2차(#63): 종류 기준 추정을 g 자료 1인분 값 가운데 값으로 다시 만듦. 밥류 1인분 325g 489.55kcal × 2. 1차 기대 kcal: {\"min\": 885, \"max\": 898}", "llm": {"food": "텐동", "fail": ["portion"], "estimate": {"referenceFood": "김밥", "amount": 300, "amountUnit": "g", "calories": 220, "carbohydrate": 30, "protein": 5, "fat": 9, "ingredients": "밥, 튀김, 소스"}, "category": "밥류"}, "expect": {"maxQuestions": 1, "exactNames": ["텐동"], "questionsInclude": ["가까운 음식을 골라 주세요 → 밥류 기준 추정"], "units": ["인분"], "count": 2, "amount": {"units": ["g"], "min": 645, "max": 655}, "kcal": {"min": 970, "max": 990}}},
     {
       "id": "M117", "input": "라면", "note": "#41 2차 H: DB 라면(D103-148000000-0001)은 국물 포함 100g당 82kcal인데 실기기 모델이 1인분을 150g(면 무게 수준)으로 추정해 123kcal. 참고표 내부 기준 1인분 550g(자료집에 라면 항목 없음)이 AI 분량 추정보다 먼저 쓰여야 함. 가짜 해석기 분량 150g을 줘도 550g. 수량이 없어 1인분 가정 안내",
       "llm": { "food": "라면", "portion": { "amount": 150 } },
@@ -997,16 +931,8 @@
       "llm": { "food": "참치회덮밥" },
       "expect": { "maxQuestions": 0, "recordedName": "참치회덮밥", "sourceContains": "회덮밥 참치 영양값 기준", "units": ["인분"], "amount": { "units": ["mL"], "min": 555, "max": 590 }, "kcal": { "min": 520, "max": 550 } }
     },
-    {
-      "id": "M186", "input": "옻닭", "note": "#51: DB에 없음. 옻을 넣은 닭백숙으로 보고 '음식' 자료 닭백숙 값 준용(내부 기준). 닭백숙 2건(56·102/100mL)의 가운데 값 79. 2026-12-09 사용자 결정(#61): 옻닭은 닭백숙과 다른 음식이라 대체 항목(substitute)으로 두고 비슷한 음식 질문(닭백숙 첫 선택지)으로 확인한다. 수락하면 입력 이름에 같은 값",
-      "llm": { "food": "옻닭" },
-      "expect": { "maxQuestions": 1, "questionsInclude": ["비슷한 음식 기준으로 기록할까요? → 닭백숙"], "recordedName": "옻닭", "sourceContains": "닭백숙 영양값 기준", "units": ["인분"], "amount": { "units": ["mL"], "min": 590, "max": 630 }, "kcal": { "min": 470, "max": 495 } }
-    },
-    {
-      "id": "M187", "input": "옻닭해장국", "note": "#51: 옻닭 별칭(닭백숙 값 준용). 2026-12-09 사용자 결정(#61): 대체 항목(substitute)이라 비슷한 음식 질문(닭백숙 첫 선택지)으로 확인한다",
-      "llm": { "food": "옻닭해장국" },
-      "expect": { "maxQuestions": 1, "questionsInclude": ["비슷한 음식 기준으로 기록할까요? → 닭백숙"], "recordedName": "옻닭해장국", "sourceContains": "닭백숙 영양값 기준", "units": ["인분"], "amount": { "units": ["mL"], "min": 590, "max": 630 }, "kcal": { "min": 470, "max": 495 } }
-    },
+    {"id": "M186", "input": "옻닭", "note": "#51: DB에 없음. 옻을 넣은 닭백숙으로 보고 '음식' 자료 닭백숙 값 준용(내부 기준). 닭백숙 2건(56·102/100mL)의 가운데 값 79. 2026-12-09 사용자 결정(#61): 옻닭은 닭백숙과 다른 음식이라 대체 항목(substitute)으로 두고 비슷한 음식 질문(닭백숙 첫 선택지)으로 확인한다. 수락하면 입력 이름에 같은 값 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 질문 제목만 바뀜(닭백숙이 추천 칸). 이전 기대: {\"maxQuestions\": 1, \"questionsInclude\": [\"비슷한 음식 기준으로 기록할까요? → 닭백숙\"], \"recordedName\": \"옻닭\", \"sourceContains\": \"닭백숙 영양값 기준\", \"units\": [\"인분\"], \"amount\": {\"units\": [\"mL\"], \"min\": 590, \"max\": 630}, \"kcal\": {\"min\": 470, \"max\": 495}}", "llm": {"food": "옻닭"}, "expect": {"maxQuestions": 1, "questionsInclude": ["가까운 음식을 골라 주세요 → 닭백숙"], "recordedName": "옻닭", "sourceContains": "닭백숙 영양값 기준", "units": ["인분"], "amount": {"units": ["mL"], "min": 590, "max": 630}, "kcal": {"min": 470, "max": 495}}},
+    {"id": "M187", "input": "옻닭해장국", "note": "#51: 옻닭 별칭(닭백숙 값 준용). 2026-12-09 사용자 결정(#61): 대체 항목(substitute)이라 비슷한 음식 질문(닭백숙 첫 선택지)으로 확인한다 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 질문 제목만 바뀜(닭백숙이 추천 칸). 이전 기대: {\"maxQuestions\": 1, \"questionsInclude\": [\"비슷한 음식 기준으로 기록할까요? → 닭백숙\"], \"recordedName\": \"옻닭해장국\", \"sourceContains\": \"닭백숙 영양값 기준\", \"units\": [\"인분\"], \"amount\": {\"units\": [\"mL\"], \"min\": 590, \"max\": 630}, \"kcal\": {\"min\": 470, \"max\": 495}}", "llm": {"food": "옻닭해장국"}, "expect": {"maxQuestions": 1, "questionsInclude": ["가까운 음식을 골라 주세요 → 닭백숙"], "recordedName": "옻닭해장국", "sourceContains": "닭백숙 영양값 기준", "units": ["인분"], "amount": {"units": ["mL"], "min": 590, "max": 630}, "kcal": {"min": 470, "max": 495}}},
     {"id": "M188", "input": "돼지국밥 1인분", "note": "#55(평가 세트 3a 데이터 보강): 돼지국밥 → 음식 DB 국밥 돼지고기(별칭, 100g당 76kcal). 1인분 800g(외식 영양성분 자료집 제1권 18쪽 소머리국밥 800g의 무게, 음식 DB 1,200g은 1인분 상한 밖) → 608kcal ±5%. 이전: 업체 제품 돼지국밥", "llm": {"food": "돼지국밥"}, "expect": {"maxQuestions": 0, "foodID": "D301-004140000-0001", "units": ["인분"], "count": 1, "amount": {"units": ["g"], "min": 799, "max": 801}, "kcal": {"min": 578, "max": 638}}},
     {"id": "M189", "input": "뼈해장국 한 그릇", "note": "#55(평가 세트 3a 데이터 보강): 뼈해장국 → 해장국 뼈다귀 D305(고정, 외식 영양성분 자료집 제5권 26쪽 뼈다귀해장국 100g당 71.4kcal). 1그릇은 같은 이름 음식 DB 자료(D105) 1인분 중량 800g(자료집 1,000g은 1인분 상한 밖) → 568kcal ±5%. 이전: 업체 제품 뼈해장국", "llm": {"food": "뼈해장국"}, "expect": {"maxQuestions": 0, "foodID": "D305-256210000-0001", "units": ["그릇"], "count": 1, "amount": {"units": ["g"], "min": 799, "max": 801}, "kcal": {"min": 540, "max": 596}}},
     {"id": "M190", "input": "제육덮밥 1인분", "note": "#55(평가 세트 3a 데이터 보강): 제육덮밥 → 덮밥 돼지고기(제육)(별칭, 100g당 202kcal). 대표 분량표 1인분 500g → 1,010kcal ±5%. 1,000kcal를 넘어 양 확인 질문을 거침. 이전: 업체 제품 제육덮밥", "llm": {"food": "제육덮밥"}, "expect": {"maxQuestions": 1, "foodID": "D101-010150000-0001", "units": ["인분"], "count": 1, "amount": {"units": ["g"], "min": 499, "max": 501}, "kcal": {"min": 960, "max": 1060}}},
@@ -1060,7 +986,7 @@
     {"id": "M239", "input": "돼지갈비 1인분", "note": "2026-12-09 사용자 결정(#59, #45): 돼지갈비구이 100g당 값은 외식 영양성분 자료집 제2권(2013) 1중간접시 350g 941kcal(100g당 268.9kcal, 참고표 간장돼지갈비구이 sameNameMedian·guideSource). 350g은 1접시, 1인분은 내부 기준 250g. 1인분 250g = 672kcal(1중간접시 350g을 1인분으로 쓰지 않음)", "llm": {"food": "돼지갈비"}, "expect": {"maxQuestions": 1, "foodID": "D308-373010000-0001", "units": ["인분"], "amount": {"units": ["g"], "min": 249, "max": 251}, "kcal": {"min": 665, "max": 680}}},
     {"id": "M240", "input": "간장돼지갈비구이", "note": "2026-12-09 사용자 결정(#59, #45): 돼지갈비구이 100g당 값은 외식 영양성분 자료집 제2권(2013) 1중간접시 350g 941kcal(100g당 268.9kcal, 참고표 간장돼지갈비구이 sameNameMedian·guideSource). 350g은 1접시, 1인분은 내부 기준 250g. 참고표 이름으로 바로 기록, 수량 없음 → 1인분 250g", "llm": {"food": "간장돼지갈비구이"}, "expect": {"maxQuestions": 0, "foodID": "D308-373010000-0001", "units": ["인분"], "amount": {"units": ["g"], "min": 249, "max": 251}, "kcal": {"min": 665, "max": 680}}},
     {"id": "M241", "input": "커피", "note": "2026-12-09 사용자 결정(#59): 수식어 없는 '커피'는 아메리카노(참고표 별칭). 이전에는 비슷한 음식 질문으로 카페라떼. 1잔 355g × 100g당 4kcal = 14kcal", "llm": {"food": "커피"}, "expect": {"maxQuestions": 0, "foodID": "D320-748080000-0001", "units": ["잔"], "amount": {"units": ["g"], "min": 354, "max": 356}, "kcal": {"min": 13, "max": 16}}},
-    {"id": "M242", "input": "옻닭백숙", "note": "2026-12-09 사용자 결정(#61): 대체 항목(substitute)은 자동 기록하지 않고 비슷한 음식 질문으로 닭백숙(가운데 값 79/100mL)을 먼저 보여 준다. 수락하면 입력 이름 그대로 닭백숙 값으로 기록", "llm": {"food": "옻닭백숙"}, "expect": {"maxQuestions": 1, "questionsInclude": ["비슷한 음식 기준으로 기록할까요? → 닭백숙"], "recordedName": "옻닭백숙", "sourceContains": "닭백숙 영양값 기준", "units": ["인분"], "amount": {"units": ["mL"], "min": 590, "max": 630}, "kcal": {"min": 470, "max": 495}}},
+    {"id": "M242", "input": "옻닭백숙", "note": "2026-12-09 사용자 결정(#61): 대체 항목(substitute)은 자동 기록하지 않고 비슷한 음식 질문으로 닭백숙(가운데 값 79/100mL)을 먼저 보여 준다. 수락하면 입력 이름 그대로 닭백숙 값으로 기록 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. 질문 제목만 바뀜(닭백숙이 추천 칸). 이전 기대: {\"maxQuestions\": 1, \"questionsInclude\": [\"비슷한 음식 기준으로 기록할까요? → 닭백숙\"], \"recordedName\": \"옻닭백숙\", \"sourceContains\": \"닭백숙 영양값 기준\", \"units\": [\"인분\"], \"amount\": {\"units\": [\"mL\"], \"min\": 590, \"max\": 630}, \"kcal\": {\"min\": 470, \"max\": 495}}", "llm": {"food": "옻닭백숙"}, "expect": {"maxQuestions": 1, "questionsInclude": ["가까운 음식을 골라 주세요 → 닭백숙"], "recordedName": "옻닭백숙", "sourceContains": "닭백숙 영양값 기준", "units": ["인분"], "amount": {"units": ["mL"], "min": 590, "max": 630}, "kcal": {"min": 470, "max": 495}}},
     {"id": "M243", "input": "핫도그", "choose": "미국식", "note": "2026-12-09 사용자 결정(#61): 종류 질문에서 미국식 핫도그를 고르면 빵형 메뉴 100g당 가운데 값 261kcal × 164g ≈ 428kcal", "llm": {"food": "핫도그"}, "expect": {"maxQuestions": 1, "questionsInclude": ["미국식 핫도그"], "foodID": "D302-122000000-0001", "amount": {"units": ["g"], "min": 163, "max": 165}, "kcal": {"min": 420, "max": 436}}},
     {"id": "M244", "input": "꼬치 핫도그", "note": "2026-12-09 사용자 결정(#61): 꼬치 핫도그는 D302 값 그대로(미국식 핫도그의 빵형 값이 같은 자료를 쓰는 꼬치형에 옮지 않아야 함). 97.5g × 3.41 ≈ 332kcal", "llm": {"food": "꼬치 핫도그"}, "expect": {"maxQuestions": 0, "foodID": "D302-122000000-0001", "amount": {"units": ["g"], "min": 97, "max": 98}, "kcal": {"min": 328, "max": 337}}},
     {"id": "M245", "input": "케이크", "note": "2026-12-09 사용자 결정(#61): 종류 없는 케이크는 생크림 케이크 1조각 100g(자료집 제2권 2013 생크림케이크 1인분 약 1/4조각 100g), 영양값은 음식 DB 케이크 생크림케이크 237kcal/100g. 이전에는 비슷한 음식 질문 → 롤케이크", "llm": {"food": "케이크"}, "expect": {"maxQuestions": 0, "recordedName": "케이크", "foodID": "D102-110210000-0001", "assumedQuantity": true, "amount": {"units": ["g"], "min": 99, "max": 101}, "kcal": {"min": 235, "max": 239}}},
@@ -1071,6 +997,6 @@
     {"id": "M250", "input": "그릴닭가슴살", "note": "2026-12-09(#61 D4): 같은 이름 제품 2개의 가운데 두 제품 평균(실제 제품 하나가 아님) → '같은 이름 제품 2개 가운데 값 기준'", "llm": {"food": "그릴닭가슴살"}, "expect": {"maxQuestions": 0, "foodID": "P117-100010100-0023", "basisTextContains": "영양값은 같은 이름 제품 2개 가운데 값 기준"}},
     {"id": "M251", "input": "초코우유", "note": "2026-12-09(#61 D4): 같은 이름 제품 홀수 개의 가운데 제품(실제 제품 하나) → 업체 제품 기준", "llm": {"food": "초코우유"}, "expect": {"maxQuestions": 0, "foodID": "P119-204020400-0450", "basisTextContains": "영양값은 연세대학교연세우유 제품 기준"}},
     {"id": "M252", "input": "순두부찌개", "note": "2026-12-09(#61 D4): 참고표 업체 제품(allowsBrandedProduct, 대표 분량 경로) 카드에도 업체 제품 기준. '주식회사 나무에프앤에스' → '나무에프앤에스'", "llm": {"food": "순두부찌개", "portion": {"amount": 150}}, "expect": {"maxQuestions": 0, "foodID": "P123-208020300-1519", "basisTextContains": "영양값은 나무에프앤에스 제품 기준"}},
-    {"id": "M253", "input": "옻닭해장국", "choose": "목록에 없어요", "note": "2026-12-09 사용자 결정(#61): 대체 항목(substitute) 옻닭해장국의 비슷한 음식 질문(닭백숙)에서 거절('목록에 없어요')하면 닭백숙으로 자동 기록하지 않고 지금의 거절 흐름(AI 영양 추정)으로 간다. 검색 개선 기록 b·d는 SL12에서 본다", "llm": {"food": "옻닭해장국", "portion": {"amount": 1, "unit": "인분"}, "estimate": {"referenceFood": "삼계탕", "amount": 700, "amountUnit": "g", "calories": 80, "carbohydrate": 3, "protein": 9, "fat": 3.5, "ingredients": "닭, 옻나무, 마늘, 대추"}}, "expect": {"maxQuestions": 2, "questionsInclude": ["비슷한 음식 기준으로 기록할까요? → 목록에 없어요"], "recordedName": "옻닭해장국", "basis": "aiEstimated", "sourceExcludes": ["닭백숙 영양값 기준"]}}
+    {"id": "M253", "input": "옻닭해장국", "choose": "직접 검색", "note": "2026-12-09 사용자 결정(#61): 대체 항목(substitute) 옻닭해장국의 비슷한 음식 질문(닭백숙)에서 거절('목록에 없어요')하면 닭백숙으로 자동 기록하지 않고 지금의 거절 흐름(AI 영양 추정)으로 간다. 검색 개선 기록 b·d는 SL12에서 본다 2026-12-10(#63 4b): AI 영양 추정·비슷한 음식 질문이 가까운 음식 고르기로 바뀜. ‘목록에 없어요’가 없어지고 종류 기준 추정 칸(국·탕류: 21kcal/100mL × 1인분 251.9mL)을 고른다. 검색 개선 기록은 SL12. 이전 기대: {\"maxQuestions\": 2, \"questionsInclude\": [\"비슷한 음식 기준으로 기록할까요? → 목록에 없어요\"], \"recordedName\": \"옻닭해장국\", \"basis\": \"aiEstimated\", \"sourceExcludes\": [\"닭백숙 영양값 기준\"]} 2026-12-10 2차(#63): 추천이 있는 화면(경로 a)에는 종류 기준 추정 칸이 없어 [닭백숙, 직접 검색]이다. 닭백숙을 거절하는 경우는 직접 검색하기를 고르고 검색에서 고르지 않은 경우로 본다(기록 못 함). 1차 기대: {\"maxQuestions\": 1, \"questionsInclude\": [\"가까운 음식을 골라 주세요 → 국·탕류 기준 추정\"], \"recordedName\": \"옻닭해장국\", \"sourceContains\": \"국·탕류 자료 가운데 값 기준\", \"sourceExcludes\": [\"닭백숙 영양값 기준\"], \"kcal\": {\"min\": 50, \"max\": 56}}", "llm": {"food": "옻닭해장국", "portion": {"amount": 1, "unit": "인분"}, "estimate": {"referenceFood": "삼계탕", "amount": 700, "amountUnit": "g", "calories": 80, "carbohydrate": 3, "protein": 9, "fat": 3.5, "ingredients": "닭, 옻나무, 마늘, 대추"}}, "expect": {"maxQuestions": 1, "questionsInclude": ["가까운 음식을 골라 주세요 → 직접 검색하기"], "errorContains": "영양정보를 찾지 못했어요"}}
   ]
 }

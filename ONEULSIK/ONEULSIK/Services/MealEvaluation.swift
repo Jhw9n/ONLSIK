@@ -196,9 +196,11 @@ enum MealEvaluationRunner {
     static func nutritionPath(_ item: MealEntryItem, database: FoodCatalogItem?, input: String, log: [String]) -> String {
         guard item.nutritionBasis != .estimated else { return "AI 영양 추정" }
         let path = databasePath(item, database: database, input: input, log: log)
-        // 참고표의 다른 이름 자료·비슷한 음식 질문에서 고른 자료는 영양 근거가 similarFood다.
+        // 참고표의 다른 이름 자료·가까운 음식 고르기(#63 4b, 전 비슷한 음식 질문)에서 고른 자료는 영양 근거가 similarFood다.
         guard item.nutritionBasis == .similarFood else { return path }
-        return path == "참고표" ? "참고표(다른 이름 자료)" : "비슷한 음식 질문"
+        // 가까운 음식 고르기(#63 4b)의 종류 기준 추정은 분류 가운데 값이다.
+        if CategoryEstimateCatalog.isCategoryFood(item.food) { return "종류 기준 추정" }
+        return path == "참고표" ? "참고표(다른 이름 자료)" : "가까운 음식 고르기"
     }
 
     private static func databasePath(_ item: MealEntryItem, database: FoodCatalogItem?, input: String, log: [String]) -> String {

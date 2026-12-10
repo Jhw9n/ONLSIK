@@ -154,10 +154,13 @@ protocol MealFoodInterpreting {
     func assess(_ input: MealFoodInput, candidates: [FoodCatalogItem]) async throws -> MealFoodAssessment
     func estimateNutrition(for input: MealFoodInput) async throws -> MealNutritionEstimate?
     func searchTerms(for input: MealFoodInput) async throws -> [String]
+    /// DB 후보가 없는 음식의 종류 분류(#63 4b): categories 목록의 번호(CategoryEstimate.id) 하나, 모르면 0
+    func category(for input: MealFoodInput, categories: [CategoryEstimate]) async throws -> Int
 }
 
 extension MealFoodInterpreting {
     func searchTerms(for input: MealFoodInput) async throws -> [String] { [] }
+    func category(for input: MealFoodInput, categories: [CategoryEstimate]) async throws -> Int { 0 }
 }
 
 @MainActor
@@ -183,6 +186,8 @@ final class AIMealEntryService: MealEntryAnalyzing {
 
     /// DEBUG 기록의 오류 줄에 남길 단계(#41 작업 K). 모델 호출과 DB 검색·기록 계산 직전에 바꾼다.
     private var stage = "시작"
+    /// 가까운 음식 칸 미리 계산 중(#63 4b): 모델 분량 추정 대신 분량 모름으로 끝낸다.
+    private var forbidsModelPortion = false
 
     private func model(_ stage: String) -> any MealFoodInterpreting {
         self.stage = stage
@@ -413,8 +418,21 @@ final class AIMealEntryService: MealEntryAnalyzing {
         if let corrected = choice.correctedText {
             return try await analyzeMeal(corrected)
         }
-        if let input = choice.estimateInput {
-            return try await estimatedChoice(input, items: choice.items, remaining: choice.remainingFoods)
+        if let tile = choice.closeFood {
+            // 가까운 음식 고르기(#63 4b): 음식 칸은 4b 전 비슷한 음식 질문에서 첫 선택지를 고른 것과 같은 흐름(resolveSelection)으로
+            // 간다. 모델 분량 추정·단위 확인("그릇 단위로 기록할까요?")·수량 질문이 나오는 조건이 4b 전과 같다.
+            if tile.kind == .food, let selection = choice.selection {
+                return try await resolveSelection(selection, items: choice.items, remaining: choice.remainingFoods)
+            }
+            // 종류 기준 추정: 미리 계산한 항목은 그대로 기록하고, 양이 정해지지 않은 칸은 수량 질문으로 간다.
+            if let item = tile.preparedItem {
+                return try await resolve(choice.remainingFoods, items: choice.items + [item])
+            }
+            if tile.needsAmount, let selection = choice.selection {
+                return amountQuestion(selection.input, selection: selection, items: choice.items, remaining: choice.remainingFoods)
+            }
+            // 직접 검색하기는 화면이 검색에서 고른 음식(selection)으로 새 선택지를 만들어 보낸다. 고르지 않은 채 오면 기록하지 않는다.
+            if tile.kind == .directSearch { throw MealEntryError.foodNotFound(tile.searchInput?.name ?? choice.title) }
         }
         if let original = choice.portionInput,
            let answer = choice.continuationInput?.details {
@@ -1006,7 +1024,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     // 같은 이름 '음식' 자료가 여러 건이면 가운데 값(#51, 참고표 sameNameMedian)
                     let food = reference.applyingSameNameMedian(to: try await preferredReferenceFood(reference, food: food))
                     if candidates(from: [food], input: input).first != nil {
-                        if reference.isSubstitute { return substituteQuestion(reference, food: food, input: input, items: items, remaining: remaining) }
+                        if reference.isSubstitute { return try await substituteQuestion(reference, food: food, input: input, items: items, remaining: remaining) }
                         return try await resolveSelection(MealFoodSelection(input: input, food: food, isSimilar: normalized(food.name) != normalized(input.name)), items: items, remaining: remaining)
                     }
                 }
@@ -1068,7 +1086,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
                let reference = FoodReferenceCatalog.entry(for: input.name),
                let referenced = compatible.first(where: reference.matches) {
                 let food = reference.applyingSameNameMedian(to: try await preferredReferenceFood(reference, food: referenced))
-                if reference.isSubstitute { return substituteQuestion(reference, food: food, input: input, items: items, remaining: remaining) }
+                if reference.isSubstitute { return try await substituteQuestion(reference, food: food, input: input, items: items, remaining: remaining) }
                 return try await resolveSelection(MealFoodSelection(input: input, food: food, isSimilar: normalized(food.name) != normalized(input.name)), items: items, remaining: remaining)
             }
             let exact = compatible.filter { normalized($0.name) == normalized(query) }
@@ -1128,8 +1146,10 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 let general = compatible.filter { $0.category == "음식" && $0.brand.isEmpty && stripped.rank($0) < 20 }
                 if let first = general.first {
                     MealDebugLog.log("같은 이름 업체 제품보다 수식어를 뗀 일반 음식 우선: \(input.name) → \(first.id) \(first.name)")
-                    return similarFoodQuestion(general, input: input, items: items, remaining: remaining,
-                        explanation: stripped.displayText(for: first))
+                    // 가까운 음식 고르기(#63 4b, 경로 b): 첫 후보가 추천, 이어서 다음 후보
+                    return try await closeFoodQuestion(input, recommended: first, badge: CloseFoodTile.recommendedBadge,
+                        others: Array(general.dropFirst()), category: nil,
+                        explanation: referenceEntry(for: input.name)?.displayText, items: items, remaining: remaining)
                 }
             }
             let sauces = needsSauce ? sauceCandidates(compatible) : []
@@ -1154,8 +1174,11 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     $0.category == "음식" && $0.brand.isEmpty
                         && FoodReferenceCatalog.isSimilarPreparedDish(input.name, to: $0.name)
                 }
-                if !options.isEmpty {
-                    return similarFoodQuestion(options, input: input, items: items, remaining: remaining)
+                if let first = options.first {
+                    // 가까운 음식 고르기(#63 4b, 경로 b): 비슷한 요리 검색(similarDishQuery)의 첫 후보가 추천
+                    return try await closeFoodQuestion(input, recommended: first, badge: CloseFoodTile.recommendedBadge,
+                        others: Array(options.dropFirst()), category: nil,
+                        explanation: referenceEntry(for: input.name)?.displayText, items: items, remaining: remaining)
                 }
             }
             // 검색에서 일반 음식 후보가 하나도 없고 같은 이름 가공식품이 있으면, 모델 검색어로 비슷한 음식을 찾기 전에
@@ -1166,6 +1189,8 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 return try await productQuestion(productMatches, input: input, items: items, remaining: remaining)
             }
             var selected: FoodCatalogItem?
+            var assessedCandidates: [FoodCatalogItem] = []
+            var selectedByModel = true
             var missingInformation = MealClarificationReason.none
             for attempt in 0..<2 {
                 if attempt == 1 {
@@ -1199,7 +1224,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     // 비슷한 음식 질문을 내지 않고 영양 추정으로 간다(2026-11-24, #41). 실기기에서 "텐동"에 검색어
                     // "떡볶이, 오징어"의 후보가 비슷한 음식으로 나왔다.
                     if exact.isEmpty, !additions.contains(where: { Self.namesOverlap(input.name, $0.name) }) {
-                        MealDebugLog.log("모델 검색어 후보가 입력과 겹치지 않음 → 비슷한 음식 질문 없이 영양 추정: \(input.name), 후보 "
+                        MealDebugLog.log("모델 검색어 후보가 입력과 겹치지 않음 → 가까운 음식 고르기(경로 d): \(input.name), 후보 "
                             + additions.prefix(3).map(\.name).joined(separator: ", "))
                         break
                     }
@@ -1219,6 +1244,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     // 후보 선택 단계가 실패하면 첫 후보(같은 이름이 앞에 정렬됨)로 계속한다. 이름이 다르면 비슷한 음식 질문을 거친다(#41, 작업 G).
                     MealDebugLog.log("오류 대신 계속: 후보 선택 단계 generationFailed → 첫 후보 \(candidates[0].name)")
                     assessment = MealFoodAssessment(candidateIndex: 1, clarification: .none)
+                    selectedByModel = false
                 }
                 try Task.checkCancellation()
                 guard (0...candidates.count).contains(assessment.candidateIndex) else {
@@ -1227,6 +1253,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 missingInformation = assessment.clarification
                 if assessment.candidateIndex > 0 {
                     selected = candidates[assessment.candidateIndex - 1]
+                    assessedCandidates = candidates
                     break
                 }
             }
@@ -1242,8 +1269,14 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     return try await resolveSelection(MealFoodSelection(input: input, food: food, isSimilar: true), items: items, remaining: remaining)
                 }
                 let reference = referenceEntry(for: input.name).flatMap { $0.matches(food) ? $0 : nil }
-                return similarFoodQuestion([food], input: input, items: items, remaining: remaining,
-                    explanation: reference?.displayText ?? FoodModifierCatalog.stripped(input.name)?.displayText(for: food))
+                // 가까운 음식 고르기(#63 4b, 경로 c): 모델이 고른 음식이 추천("AI 추천"), 다음 후보는 같은 후보 목록에서
+                // 고른 것 제외·일반 음식·이름 겹침(namesOverlap) 통과, 기존 정렬 그대로
+                let others = assessedCandidates.filter { $0.id != food.id && Self.namesOverlap(input.name, $0.name) }
+                return try await closeFoodQuestion(input, recommended: food,
+                    badge: selectedByModel ? CloseFoodTile.aiRecommendedBadge : CloseFoodTile.recommendedBadge,
+                    others: others, category: nil,
+                    explanation: reference?.displayText ?? FoodModifierCatalog.stripped(input.name)?.displayText(for: food),
+                    items: items, remaining: remaining)
             }
             if !products.isEmpty {
                 return packagedQuestion(products, input: input, items: items, remaining: remaining)
@@ -1252,18 +1285,12 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 return try await productQuestion(productMatches, input: input, items: items, remaining: remaining)
             }
             if prefersProducts { throw MealEntryError.foodNotFound(input.name) }
-            // 소스·조리법·재료를 글로 적어 달라는 질문(선택지 0개)은 내지 않는다(#41). 모델이 정보 부족이라고 해도 영양 추정으로 간다.
+            // 소스·조리법·재료를 글로 적어 달라는 질문(선택지 0개)은 내지 않는다(#41).
             if missingInformation != .none {
-                MealDebugLog.log("후보 선택에서 정보 부족(\(missingInformation)) → 질문 없이 영양 추정: \(input.name)")
+                MealDebugLog.log("후보 선택에서 정보 부족(\(missingInformation)) → 질문 없이 가까운 음식 고르기: \(input.name)")
             }
-            do {
-                let estimate = try await model("영양 추정").estimateNutrition(for: input)
-                try Task.checkCancellation()
-                return try await estimatedWithoutQuestion(input, estimate: estimate, reason: "DB 후보 없음", items: items, remaining: remaining)
-            } catch MealEntryError.portionUnknown {
-                guard !input.hasConfirmedPortion else { throw MealEntryError.portionUnknown(input.name) }
-                return amountQuestion(input, items: items, remaining: remaining)
-            }
+            // DB 후보 없음(#63 4b, 경로 d): AI 영양 추정 대신 [종류 기준 추정, 직접 검색]
+            return try await noCandidateQuestion(input, items: items, remaining: remaining)
         }
         guard !items.isEmpty, items.allSatisfy(\.isValid) else { throw MealEntryError.invalidResult }
         return confirmingLargeItems(items)
@@ -1293,26 +1320,148 @@ final class AIMealEntryService: MealEntryAnalyzing {
         ))
     }
 
-    /// 대체 항목(참고표 substitute, #61): 다른 음식 자료로 대신 계산하므로 자동 기록하지 않고 비슷한 음식 질문으로 확인한다.
-    /// 대체 자료(가운데 값 등 적용)가 첫 선택지이고, 수락하면 입력한 이름에 그 값으로, "목록에 없어요"는 지금 거절 흐름 그대로다.
+    /// 대체 항목(참고표 substitute, #61): 다른 음식 자료로 대신 계산하므로 자동 기록하지 않는다.
+    /// 가까운 음식 고르기 화면(#63 4b, 경로 a): [추천 대체 음식, 직접 검색](이미 구한 후보만 쓴다)
     private func substituteQuestion(_ reference: FoodReference, food: FoodCatalogItem, input: MealFoodInput,
-                                    items: [MealEntryItem], remaining: [MealFoodInput]) -> MealEntryAnalysis {
-        MealDebugLog.log("대체 항목 → 비슷한 음식 질문: \(input.name) → \(food.id) \(food.name)")
-        return similarFoodQuestion([food], input: input, items: items, remaining: remaining,
-            explanation: reference.displayText ?? "‘\(input.name)’은 음식 DB에 없어 ‘\(food.recordedName)’ 영양값으로 대신 계산해요")
+                                    items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
+        MealDebugLog.log("대체 항목 → 가까운 음식 고르기(경로 a): \(input.name) → \(food.id) \(food.name)")
+        return try await closeFoodQuestion(input, recommended: food, badge: CloseFoodTile.recommendedBadge, others: [],
+            category: nil, explanation: reference.displayText, items: items, remaining: remaining)
     }
 
-    private func similarFoodQuestion(_ foods: [FoodCatalogItem], input: MealFoodInput, items: [MealEntryItem], remaining: [MealFoodInput], explanation: String? = nil) -> MealEntryAnalysis {
-        .question(MealEntryQuestion(
-            title: "비슷한 음식 기준으로 기록할까요?",
-            explanation: (explanation ?? "‘\(input.name)’과 가까운 음식을 찾았어요. 재료 비율과 조리법에 따라 영양값은 달라질 수 있어요") + ". 다르면 입력한 음식 설명을 수정해주세요",
-            choices: foods.prefix(3).map { food in
-                MealEntryChoice(id: food.id, title: food.recordedName, items: items,
-                    selection: MealFoodSelection(input: input, food: food, isSimilar: true), remainingFoods: remaining,
-                    subtitle: "유사 음식 기준 · 적어주신 양 유지")
-            } + [MealEntryChoice(id: UUID().uuidString, title: Self.estimateChoiceTitle, items: items,
-                    remainingFoods: remaining, subtitle: Self.estimateChoiceSubtitle, estimateInput: input)]
-        ))
+    /// 가까운 음식 고르기 화면(#63 4b). 음식 칸 최대 3개 + 직접 검색하기.
+    /// 음식 칸 순서: [추천, 다음 후보, 셋째 후보]. 추천이 없으면(경로 d) [종류 기준 추정].
+    /// 칸을 채우려고 모델 호출·후보 검색을 더 하지 않는다. 그 경로에서 이미 구한 후보(others)만 쓴다.
+    private func closeFoodQuestion(_ input: MealFoodInput, recommended: FoodCatalogItem?, badge: String, others: [FoodCatalogItem],
+                                   category: CategoryEstimate?, explanation: String?,
+                                   items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
+        var seen = Set<String>()
+        var foods = [FoodCatalogItem]()
+        if let recommended, seen.insert(recommended.id).inserted { foods.append(recommended) }
+        var rest = others.filter { Self.isCloseFoodCandidate($0) && seen.insert($0.id).inserted }
+        if recommended != nil, !rest.isEmpty { foods.append(rest.removeFirst()) }
+        var choices = [MealEntryChoice]()
+        for (index, food) in foods.enumerated() {
+            choices.append(try await closeFoodChoice(food, input: input, badge: index == 0 && recommended != nil ? badge : nil,
+                items: items, remaining: remaining))
+        }
+        // 종류 기준 추정은 DB 후보가 없을 때(경로 d)만 둔다. 추천 음식이 있는 화면(경로 a·b·c)은 [추천, 다음 후보, 셋째 후보].
+        if recommended == nil, let category, let choice = try await categoryChoice(category, input: input, items: items, remaining: remaining) {
+            choices.append(choice)
+        } else if recommended != nil, let third = rest.first {
+            choices.append(try await closeFoodChoice(third, input: input, badge: nil, items: items, remaining: remaining))
+        }
+        choices.append(MealEntryChoice(id: "direct-search", title: CloseFoodTile.directSearchTitle, items: items,
+            remainingFoods: remaining, closeFood: CloseFoodTile(kind: .directSearch, searchInput: input)))
+        MealDebugLog.log("가까운 음식 고르기: \(input.name) → " + choices.map {
+            [$0.title, $0.closeFood?.badge, $0.closeFood?.calorieText, $0.closeFood?.unitText].compactMap { $0 }.joined(separator: " ")
+        }.joined(separator: " / "))
+        return .question(MealEntryQuestion(
+            title: CloseFoodTile.questionTitle,
+            explanation: explanation ?? "‘\(input.name)’\(Self.topicParticle(input.name)) 음식 DB에 정확한 자료가 없어요. 고른 음식 기준으로 계산해요",
+            choices: choices))
+    }
+
+    /// 칸에 쓰는 음식 후보: 브랜드 없는 일반 자료(가공식품 제외). 제품은 기존 제품 질문 흐름 그대로다.
+    static func isCloseFoodCandidate(_ food: FoodCatalogItem) -> Bool {
+        food.brand.isEmpty && food.category != "가공식품" && FoodCatalogQuality.isUsable(food)
+    }
+
+    /// 음식 칸: 모델 분량 추정 없이 무게가 정해지면 입력한 양의 kcal(고르면 그 값 그대로 기록),
+    /// 아니면 1인분 기준 kcal과 "1인분 기준"(고르면 수량 질문)
+    private func closeFoodChoice(_ food: FoodCatalogItem, input: MealFoodInput, badge: String?,
+                                 items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryChoice {
+        // 4b 전 비슷한 음식 질문의 선택지와 같은 선택(isSimilar: true)
+        let selection = MealFoodSelection(input: input, food: food, isSimilar: true)
+        var tile = CloseFoodTile(kind: .food, badge: badge)
+        if let item = try await deterministicItem(selection) {
+            tile.calorieText = Self.tileCalories(item.nutrition.calories)
+            tile.unitText = item.amountDescription
+            tile.preparedItem = item
+        } else {
+            let serving = MealFoodInput(name: input.name, sourceText: input.sourceText, quantity: 1, unit: "인분", brand: input.brand,
+                details: input.details, isSideDish: input.isSideDish)
+            let servingItem = try await deterministicItem(MealFoodSelection(input: serving, food: food, isSimilar: selection.isSimilar))
+            // 1인분 자료도 없으면 영양 기준량 값을 "100g 기준"으로 보여 준다(1인분이라고 적지 않는다)
+            tile.calorieText = Self.tileCalories(servingItem?.nutrition.calories ?? food.nutrition.calories)
+            tile.unitText = servingItem == nil
+                ? "\(food.baseAmount.formatted(.number.precision(.fractionLength(0...1))))\(food.amountUnit) 기준"
+                : CloseFoodTile.servingBasisText
+            tile.needsAmount = true
+        }
+        return MealEntryChoice(id: food.id, title: food.recordedName, items: items, selection: selection,
+            remainingFoods: remaining, closeFood: tile)
+    }
+
+    /// 종류 기준 추정 칸: 분류 가운데 값 × 입력 양. 1인분 무게가 없거나 개수 단위라 양이 정해지지 않으면 "양을 골라 계산"
+    private func categoryChoice(_ category: CategoryEstimate, input: MealFoodInput,
+                                items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryChoice? {
+        // 개당 무게가 있는 음식(예: 핫바 1개 100g)은 무게로 바꿔 100g당 값을 쓴다. 그 밖의 인분·그릇·접시는 1인분 값.
+        let gramFood = category.food(forInputUnit: "g")
+        let usesPieceWeight = pieceWeight(input, food: gramFood) != nil
+            || (input.omittedQuantity && PieceWeightCatalog.entry(forName: input.name) != nil)   // 수량 없음 → 1개로 가정
+        let food = usesPieceWeight ? gramFood : category.food(forInputUnit: input.unit)
+        let selection = MealFoodSelection(input: input, food: food, isSimilar: true)
+        var tile = CloseFoodTile(kind: .categoryEstimate(categoryID: category.id))
+        if let item = try await deterministicItem(selection) {
+            tile.calorieText = Self.tileCalories(item.nutrition.calories)
+            tile.unitText = item.amountDescription
+            tile.preparedItem = item
+        } else {
+            tile.calorieText = CloseFoodTile.pickAmountText
+            tile.needsAmount = true
+        }
+        return MealEntryChoice(id: "category-\(category.id)", title: category.title, items: items, selection: selection,
+            remainingFoods: remaining, closeFood: tile)
+    }
+
+    /// 칸 미리 계산(#63 4b): 질문·모델 분량 추정 없이 정해지는 기록 항목. 고르면 이 항목을 그대로 기록한다.
+    private func deterministicItem(_ selection: MealFoodSelection) async throws -> MealEntryItem? {
+        let selection = selectionWithAssumedPackageUnit(selection)
+        guard FoodCatalogQuality.isUsable(selection.food), PackagedFoodCatalog.replacement(for: selection.food) == nil,
+              selection.food.category != "가공식품" || selection.isProductConfirmed,
+              PackagedFoodCatalog.entry(id: selection.food.id) == nil else { return nil }
+        if selection.portionOverride == nil, !["g", "mL"].contains(selection.input.unit), suggestedPortion(selection) != nil { return nil }
+        forbidsModelPortion = true
+        defer { forbidsModelPortion = false }
+        do {
+            var item = try await makeItem(selection)
+            if selection.input.omittedQuantity, item.portionBasis != .entered {
+                let assumedUnit = PieceWeightCatalog.isServingNote(item.portionNote) ? "인분" : item.food.servingUnit
+                item.quantityNote = MealEntryItem.assumedQuantityNote(unit: assumedUnit)
+            }
+            return item
+        } catch MealEntryError.portionUnknown {
+            return nil
+        } catch MealEntryError.invalidResult {
+            return nil
+        }
+    }
+
+    static func tileCalories(_ calories: Double) -> String {
+        "약 \(Int(calories.rounded()).formatted(.number.grouping(.automatic)))kcal"
+    }
+
+    /// 받침이 있으면 "은", 없으면 "는"
+    static func topicParticle(_ word: String) -> String {
+        guard let last = word.unicodeScalars.last, (0xAC00...0xD7A3).contains(last.value) else { return "은" }
+        return (last.value - 0xAC00) % 28 == 0 ? "는" : "은"
+    }
+
+    /// DB 후보 없음(#63 4b, 경로 d): 모델이 종류 번호만 고른다. 0이거나 분류에 실패하면 직접 검색만 나온다.
+    private func noCandidateQuestion(_ input: MealFoodInput, items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
+        let categories = CategoryEstimateCatalog.entries
+        var number = 0
+        do {
+            number = try await model("종류 분류").category(for: input, categories: categories)
+        } catch MealEntryError.generationFailed {
+            MealDebugLog.log("종류 분류 실패 → 직접 검색만: \(input.name)")
+        }
+        try Task.checkCancellation()
+        let category = categories.first { $0.id == number }
+        MealDebugLog.log("DB 후보 없음 → 가까운 음식 고르기(경로 d): \(input.name), 종류 \(category?.name ?? "모름(\(number))")")
+        return try await closeFoodQuestion(input, recommended: nil, badge: CloseFoodTile.recommendedBadge, others: [],
+            category: category, explanation: nil, items: items, remaining: remaining)
     }
 
     /// 입력 이름과 후보 이름이 겹치는지(#41). 표기 변형·기호를 맞춘 뒤 후보 이름 전체에 입력과 같은 연속 두 글자가 있거나,
@@ -1336,24 +1485,6 @@ final class AIMealEntryService: MealEntryAnalyzing {
         let key = FoodReferenceCatalog.normalized(input)
         guard words.count == 2, !words[0].isEmpty, words[0] != key else { return false }
         return words[1] == key && key.hasSuffix(words[0])
-    }
-
-    /// 비슷한 음식 질문의 마지막 선택지(2026-11-23, #39). 후보가 먹은 음식과 다를 때 DB 자료 대신 모델 영양 추정으로 기록한다.
-    static let estimateChoiceTitle = "목록에 없어요"
-    static let estimateChoiceSubtitle = "AI가 영양값을 추정해요"
-
-    /// "목록에 없어요"를 고른 음식을 모델 영양 추정으로 기록한다. 분량을 모르면 수량 질문으로 간다.
-    /// 재료를 글로 적어 달라는 질문(선택지 0개)은 내지 않는다(#41). 추정할 수 없으면 오류로 끝난다.
-    private func estimatedChoice(_ input: MealFoodInput, items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
-        let estimate: MealNutritionEstimate?
-        do {
-            estimate = try await model("영양 추정").estimateNutrition(for: input)
-        } catch MealEntryError.portionUnknown {
-            guard !input.hasConfirmedPortion else { throw MealEntryError.portionUnknown(input.name) }
-            return amountQuestion(input, items: items, remaining: remaining)
-        }
-        try Task.checkCancellation()
-        return try await estimatedWithoutQuestion(input, estimate: estimate, reason: "목록에 없어요 선택", items: items, remaining: remaining)
     }
 
     /// 모델 영양 추정으로 입력한 음식 이름 그대로 기록한다(#41). 기준 음식이 입력에 없어도(예: 텐동 → 김밥) 질문하지 않는다.
@@ -1768,6 +1899,12 @@ final class AIMealEntryService: MealEntryAnalyzing {
             count = input.quantity
             unit = input.unit
             origin = .entered
+        } else if DishServing.units.contains(input.unit), let serving = CategoryEstimateCatalog.servingAmount(for: food) {
+            // 종류 기준 추정(#63 4b): 1인분·1그릇·1접시는 그 분류 1인분 무게 가운데 값
+            basis = serving
+            count = input.quantity
+            unit = input.unit
+            origin = .estimated
         } else if ["소량", "종지"].contains(input.unit), food.amountUnit == "g",
                   let smallAmount = FoodPortion.smallSideGrams(for: input.name) {
             basis = smallAmount
@@ -1838,7 +1975,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
             origin = .representative
             portionNote = DishServing.displayText
         } else {
-            guard food.category != "가공식품" || isOversizedPackage(food) else { throw MealEntryError.portionUnknown(input.name) }
+            guard food.category != "가공식품" || isOversizedPackage(food), !forbidsModelPortion else { throw MealEntryError.portionUnknown(input.name) }
             let estimate: MealPortionEstimate
             do {
                 estimate = try await model("분량 추정").portion(for: input, food: food)
@@ -1864,7 +2001,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
             brand: selection.isSimilar ? "" : food.brand,
             // 다른 이름의 DB 자료를 쓰면 어느 자료의 영양값인지 남긴다(술 기록과 같은 형식, 2026-11-20 결정).
             // 같은 음식인지 비슷한 음식인지 판단은 기록하지 않는다. 내부 값 nutritionBasis는 그대로 similarFood다.
-            source: selection.isSimilar ? "\(food.source) · \(food.recordedName) 영양값 기준" : food.source,
+            // 종류 기준 추정(#63 4b)은 "{출처} · 밥류 자료 가운데 값 기준"으로 남긴다.
+            source: CategoryEstimateCatalog.isCategoryFood(food) ? "\(food.source) · \(food.productNote ?? food.name)"
+                : selection.isSimilar ? "\(food.source) · \(food.recordedName) 영양값 기준" : food.source,
             sourceDate: food.sourceDate, category: food.category
         )
         adjusted.referencePortionUnit = referencePortionUnit

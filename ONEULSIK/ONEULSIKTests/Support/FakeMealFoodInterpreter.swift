@@ -68,6 +68,13 @@ final class FakeMealFoodInterpreter: MealFoodInterpreting {
         return (script?.searchTerms ?? []).filter { !$0.isEmpty && $0.count <= 60 }
     }
 
+    func category(for input: MealFoodInput, categories: [CategoryEstimate]) async throws -> Int {
+        calls.append("category")
+        try failIfScripted("category")
+        guard let name = script?.category else { return 0 }
+        return categories.first { $0.name == name }?.id ?? 0
+    }
+
     func estimateNutrition(for input: MealFoodInput) async throws -> MealNutritionEstimate? {
         calls.append("estimate")
         try failIfScripted("estimate")

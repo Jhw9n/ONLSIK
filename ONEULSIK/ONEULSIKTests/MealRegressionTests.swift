@@ -383,8 +383,10 @@ struct DebugLogTests {
         Scenario(id: "D01", input: "치킨 반마리", llm: MealCase.LLM(food: "치킨", brand: nil, portion: nil, pick: nil, estimate: nil),
                  expected: ["원문: 치킨 반마리", "질문: 열량이 높게 계산됐어요", "선택: 맞아요, 그대로 기록", "기록: "]),
         Scenario(id: "D02", input: "텐동 1인분",
-                 llm: MealCase.LLM(food: "텐동", brand: nil, portion: nil, pick: nil, estimate: nil, fail: ["estimate"]),
-                 expected: ["원문: 텐동 1인분", "오류: 영양 추정 generationFailed"]),
+                 // 2026-12-10(#63 4b): 영양 추정 단계가 없어져 종류 분류 실패로 바꿈(이전: fail estimate → "오류: 영양 추정 generationFailed")
+                 llm: MealCase.LLM(food: "텐동", brand: nil, portion: nil, pick: nil, estimate: nil, fail: ["category"]),
+                 expected: ["원문: 텐동 1인분", "종류 분류 실패 → 직접 검색만: 텐동", "DB 후보 없음 → 가까운 음식 고르기(경로 d): 텐동",
+                            "선택: 직접 검색하기", "오류: 선택 처리 foodNotFound"]),
         Scenario(id: "D03", input: "흑임자젤리", llm: MealCase.LLM(food: "흑임자젤리", brand: nil, portion: nil, pick: nil, estimate: nil),
                  expected: ["원문: 흑임자젤리", "질문: 이 제품을 드셨나요?", "선택: 흑임자젤리", "기록: "]),
     ]

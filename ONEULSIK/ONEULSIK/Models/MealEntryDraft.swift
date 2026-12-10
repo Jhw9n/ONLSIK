@@ -168,10 +168,49 @@ struct MealEntryChoice: Identifiable {
     var correctedText: String? = nil
     var requiresPackageCount = false
     var subtitle: String? = nil
-    /// "목록에 없어요"를 고르면 DB 자료 대신 모델 영양 추정으로 기록할 음식(#39)
-    var estimateInput: MealFoodInput? = nil
     /// 수량 질문을 낸 음식의 앞선 모델 영양 추정(#41 2차 F). 답한 뒤 검색·영양 추정을 다시 하지 않고 쓴다.
     var estimate: MealNutritionEstimate? = nil
+    /// "가까운 음식을 골라 주세요" 화면의 칸(#63 4b). 있으면 이 질문은 칸 화면으로 그린다.
+    var closeFood: CloseFoodTile? = nil
+}
+
+/// 가까운 음식 고르기 화면의 한 칸(#63 4b). 칸에 보이는 숫자는 DB 값이나 DB에서 계산한 가운데 값이다.
+struct CloseFoodTile {
+    enum Kind: Equatable {
+        /// 음식 DB 자료(추천·다음 후보)
+        case food
+        /// 종류 기준 추정(CategoryEstimates.json 분류 가운데 값)
+        case categoryEstimate(categoryID: Int)
+        /// 직접 검색하기(검색 화면을 고르기 모드로 연다)
+        case directSearch
+    }
+
+    let kind: Kind
+    /// "추천" 또는 "AI 추천"
+    var badge: String? = nil
+    /// "약 482kcal" 또는 "양을 골라 계산"
+    var calorieText: String? = nil
+    /// "1그릇", "1인분 기준" 등
+    var unitText: String? = nil
+    /// 모델 분량 추정 없이 정해진 기록 항목. 고르면 이 항목을 그대로 기록한다(칸 kcal = 기록값).
+    var preparedItem: MealEntryItem? = nil
+    /// 고르면 수량 질문으로 간다(무게가 정해지지 않은 칸)
+    var needsAmount = false
+    /// 직접 검색의 입력(검색어로 미리 채우고, 고른 음식과 함께 분석을 이어 간다)
+    var searchInput: MealFoodInput? = nil
+
+    static let recommendedBadge = "추천"
+    static let aiRecommendedBadge = "AI 추천"
+    static let directSearchTitle = "직접 검색하기"
+    static let pickAmountText = "양을 골라 계산"
+    static let servingBasisText = "1인분 기준"
+    static let questionTitle = "가까운 음식을 골라 주세요"
+
+    /// 접근성 레이블: 이름·kcal·추천 여부
+    func accessibilityLabel(title: String) -> String {
+        if kind == .directSearch { return title }
+        return [title, calorieText, unitText, badge].compactMap { $0 }.joined(separator: ", ")
+    }
 }
 
 struct MealEntryQuestion {
@@ -181,6 +220,9 @@ struct MealEntryQuestion {
     let choices: [MealEntryChoice]
     var clarification: MealEntryChoice? = nil
     var inputPlaceholder = "재료나 조리 방법을 짧게 적어주세요"
+
+    /// 가까운 음식 고르기 화면(#63 4b)인지
+    var isCloseFoodQuestion: Bool { choices.contains { $0.closeFood != nil } }
 }
 
 enum MealEntryAnalysis {

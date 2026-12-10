@@ -67,6 +67,10 @@ struct MealEntryView: View {
             guard !isPreview else { return }
             loadRecentMeals()
         }
+        .onChange(of: viewModel.directSearchRequest?.id) { _, id in
+            guard id != nil, let request = viewModel.directSearchRequest else { return }
+            openPickingSearch(request)
+        }
         .onDisappear {
             viewModel.cancelAnalysis()
             // 보여 준 질문에 답하지 않고 화면을 닫았으면 검색 개선 기록에 "응답 없음"으로 남긴다(#51)
@@ -501,7 +505,37 @@ struct MealEntryView: View {
         viewModel.inputRows.firstIndex(where: { $0.id == viewModel.activeRowID }).map { $0 + 1 }
     }
 
+    @ViewBuilder
     private func questionCard(_ question: MealEntryQuestion) -> some View {
+        if question.isCloseFoodQuestion {
+            closeFoodCard(question)
+        } else {
+            standardQuestionCard(question)
+        }
+    }
+
+    /// 가까운 음식 고르기(#63 4b, 피그마 2380:543): 2열(가로 9, 세로 8), 누르면 바로 진행한다(선택 상태 표시 없음).
+    private func closeFoodCard(_ question: MealEntryQuestion) -> some View {
+        let columns = [GridItem(.flexible(), spacing: 9), GridItem(.flexible(), spacing: 9)]
+        return VStack(alignment: .leading, spacing: 16) {
+            sectionHeading(question.title, subtitle: question.explanation)
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(question.choices) { choice in
+                    if let tile = choice.closeFood {
+                        Button { viewModel.select(choice) } label: {
+                            CloseFoodTileView(title: choice.title, tile: tile)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(tile.accessibilityLabel(title: choice.title))
+                        .accessibilityAddTraits(.isButton)
+                    }
+                }
+            }
+        }
+    }
+
+    private func standardQuestionCard(_ question: MealEntryQuestion) -> some View {
         let fullWidth = question.choices.count == 1 || question.choices.contains { $0.subtitle != nil }
         let householdPortion = question.clarification?.portionInput != nil
         let columns = Array(repeating: GridItem(.flexible()), count: fullWidth ? 1 : 2)
@@ -629,10 +663,99 @@ struct MealEntryView: View {
         }
     }
 
+    /// 가까운 음식 고르기의 직접 검색(#63 4b): 고르기 모드로 연다. 고른 음식은 저장하지 않고 돌려받아 분석을 이어 가고,
+    /// 고르지 않고 나오면 선택 화면으로 돌아온다. 기존 "음식 직접 검색"(저장 후 닫기) 흐름은 그대로다.
+    private func openPickingSearch(_ request: MealEntryViewModel.DirectSearchRequest) {
+        let picked = PickedFood()
+        let router = self.router
+        router.push(.foodSearch, onPop: { [viewModel] in viewModel.finishDirectSearch(request, picked: picked.food) }) {
+            [profile, recordedAt, mealRecordStore, mealType = viewModel.mealType] in
+            FoodSearchView(
+                profile: profile,
+                mealType: mealType,
+                recordedAt: recordedAt,
+                mealRecordStore: mealRecordStore,
+                onSaved: {},
+                initialQuery: request.query,
+                onPick: { food in
+                    picked.food = food
+                    router.pop(.foodSearch)
+                }
+            )
+        }
+    }
+
     private func finishFoodSearch() {
         guard savedThroughSearch else { return }
         onSaved()
         dismiss()
+    }
+}
+
+/// 고르기 모드 검색에서 고른 음식(push 화면과 onPop 사이에 넘긴다)
+private final class PickedFood {
+    var food: FoodCatalogItem?
+}
+
+/// 가까운 음식 칸(#63 4b, 피그마 2380:543): 흰 바탕, 모서리 12, 높이 74, 안쪽 여백 16, 테두리 없음.
+private struct CloseFoodTileView: View {
+    let title: String
+    let tile: CloseFoodTile
+
+    var body: some View {
+        Group {
+            if tile.kind == .directSearch {
+                HStack(spacing: 4) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 17, weight: .medium))
+                        .frame(width: 24, height: 24)
+                    Text(title)
+                        .font(.pretendardSemiBold(14))
+                }
+                .foregroundStyle(Color.searchTileText)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.searchTileGray, in: RoundedRectangle(cornerRadius: 12))
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(title)
+                            .font(.pretendardSemiBold(14))
+                            .foregroundStyle(Color.black01)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 0)
+                        if let badge = tile.badge {
+                            Text(badge)
+                                .font(.pretendardSemiBold(10))
+                                .foregroundStyle(Color.green03)
+                                .padding(.horizontal, 6)
+                                .frame(height: 18)
+                                .background(Color.badgeGreen, in: Capsule())
+                                .fixedSize()
+                        }
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if let calories = tile.calorieText {
+                            Text(calories)
+                                .font(.pretendardMedium(14))
+                                .foregroundStyle(Color.black01)
+                                .monospacedDigit()
+                        }
+                        if let unit = tile.unitText {
+                            Text(unit)
+                                .font(.pretendardMedium(12))
+                                .foregroundStyle(Color.gray04)
+                        }
+                    }
+                    .lineLimit(1)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .frame(height: 74)
+        .contentShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 

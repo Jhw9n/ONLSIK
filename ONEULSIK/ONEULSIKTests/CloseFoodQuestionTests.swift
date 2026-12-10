@@ -1,0 +1,251 @@
+import Foundation
+import Testing
+@testable import ONEULSIK
+
+/// 가까운 음식 고르기 화면(#63 4b): 경로 a~d의 칸 구성·순서, 종류 0이면 직접 검색만, 칸 kcal = 기록값,
+/// 종류 기준 추정 카드의 근거 문구, 직접 검색에서 고른 음식이 입력 양과 다른 줄을 지키는지.
+@MainActor
+@Suite("가까운 음식 고르기")
+struct CloseFoodQuestionTests {
+    private static func service(_ json: String) throws -> AIMealEntryService {
+        let script = try JSONDecoder().decode(MealCase.LLM.self, from: Data(json.utf8))
+        return AIMealEntryService(interpreter: FakeMealFoodInterpreter(script: script), catalog: FoodCatalogService())
+    }
+
+    private static func describe(_ question: MealEntryQuestion) -> String {
+        question.choices.map { choice in
+            let tile = choice.closeFood
+            return [choice.title, tile?.badge.map { "[\($0)]" }, tile?.calorieText, tile?.unitText].compactMap { $0 }.joined(separator: " ")
+        }.joined(separator: " / ")
+    }
+
+    private static func isCategory(_ choice: MealEntryChoice) -> Bool {
+        if case .categoryEstimate = choice.closeFood?.kind { return true }
+        return false
+    }
+
+    /// 모든 가까운 음식 화면에 공통인 조건: 칸 4개 이하, 마지막은 직접 검색, 음식 칸은 업체 없는 '음식'
+    private static func commonFailures(_ question: MealEntryQuestion) -> [Failure] {
+        var failures: [Failure] = []
+        if !question.isCloseFoodQuestion || question.title != CloseFoodTile.questionTitle {
+            failures.append(Failure(type: .question, message: "가까운 음식 고르기 화면 아님: \(question.title)"))
+        }
+        if question.choices.count > 4 { failures.append(Failure(type: .question, message: "칸 \(question.choices.count)개")) }
+        if question.choices.last?.closeFood?.kind != .directSearch {
+            failures.append(Failure(type: .question, message: "마지막 칸이 직접 검색이 아님"))
+        }
+        // 종류 기준 추정 칸은 DB 후보가 없는 화면(경로 d, 추천 표시 없음)에만 둔다.
+        if question.choices.contains(where: { $0.closeFood?.badge != nil }), question.choices.contains(where: isCategory) {
+            failures.append(Failure(type: .question, message: "추천이 있는 화면에 종류 기준 추정 칸"))
+        }
+        for choice in question.choices where choice.closeFood?.kind == .food {
+            guard let food = choice.selection?.food else {
+                failures.append(Failure(type: .question, message: "\(choice.title): 음식 자료 없음"))
+                continue
+            }
+            // 업체 없는 일반 자료만(가공식품 제외). 원재료성 식품(예: 숯불 메뉴의 원재료 구운것, #57)은 기존처럼 후보가 된다.
+            if !food.brand.isEmpty || food.category == "가공식품" {
+                failures.append(Failure(type: .question, message: "\(choice.title): 업체 \(food.brand) 분류 \(food.category)"))
+            }
+        }
+        return failures
+    }
+
+    /// 칸의 kcal 문구와 그 칸을 골라 기록한 값이 같은지(수량 질문으로 가는 칸은 건너뜀)
+    private static func kcalFailures(_ service: AIMealEntryService, _ question: MealEntryQuestion) async throws -> (String, [Failure]) {
+        var failures: [Failure] = []
+        var shown: [String] = []
+        for choice in question.choices {
+            guard let tile = choice.closeFood, tile.kind != .directSearch, !tile.needsAmount, let prepared = tile.preparedItem else { continue }
+            guard case .ready(let items) = try await service.resolve(choice), let recorded = items.last else {
+                failures.append(Failure(type: .calories, message: "\(choice.title): 고른 뒤 바로 기록되지 않음"))
+                continue
+            }
+            let expectedText = AIMealEntryService.tileCalories(recorded.nutrition.calories)
+            shown.append("\(choice.title) \(tile.calorieText ?? "-") → \(recorded.displayedCalories)kcal")
+            if tile.calorieText != expectedText || abs(prepared.nutrition.calories - recorded.nutrition.calories) > 0.01 {
+                failures.append(Failure(type: .calories, message: "\(choice.title): 칸 \(tile.calorieText ?? "-"), 기록 \(recorded.nutrition.calories)"))
+            }
+            if isCategory(choice), let basis = recorded.food.productNote,
+               !(CategoryEstimateCatalog.entries.contains { $0.basisText == basis }) {
+                failures.append(Failure(type: .displayText, message: "\(choice.title): 근거 문구 ‘\(basis)’"))
+            }
+            if isCategory(choice), !recorded.food.source.contains("자료 가운데 값 기준") {
+                failures.append(Failure(type: .displayText, message: "\(choice.title): 출처 ‘\(recorded.food.source)’"))
+            }
+        }
+        return (shown.joined(separator: ", "), failures)
+    }
+
+    @Test("경로 a: 참고표 대체 항목(옻닭해장국) → [닭백숙 추천, 직접 검색]")
+    func pathA() async throws {
+        let service = try Self.service(#"{"food":"옻닭해장국"}"#)
+        guard case .question(let question) = try await service.analyze("옻닭해장국") else {
+            report(suite: "가까운 음식 고르기", id: "CF02", input: "옻닭해장국", expected: "질문", actual: "바로 기록",
+                   failures: [Failure(type: .question, message: "질문 없이 기록")])
+            return
+        }
+        var failures = Self.commonFailures(question)
+        let titles = question.choices.map(\.title)
+        // 2026-12-10 2차: 추천이 있는 화면에는 종류 기준 추정 칸을 두지 않는다(이미 구한 후보만).
+        if titles != ["닭백숙", CloseFoodTile.directSearchTitle] {
+            failures.append(Failure(type: .question, message: "칸 \(titles)"))
+        }
+        if question.choices.first?.closeFood?.badge != CloseFoodTile.recommendedBadge {
+            failures.append(Failure(type: .question, message: "첫 칸 표시 \(question.choices.first?.closeFood?.badge ?? "없음")"))
+        }
+        if !question.explanation.contains("옻닭해장국") {
+            failures.append(Failure(type: .displayText, message: "안내 ‘\(question.explanation)’"))
+        }
+        let (kcal, kcalFailures) = try await Self.kcalFailures(service, question)
+        report(suite: "가까운 음식 고르기", id: "CF02", input: "옻닭해장국",
+               expected: "닭백숙[추천] 약 482kcal 1인분 / 직접 검색하기, 칸 kcal = 기록값",
+               actual: Self.describe(question) + " | " + kcal, failures: failures + kcalFailures)
+    }
+
+    @Test("경로 b: 같은 이름 업체 제품보다 꾸밈말을 뗀 일반 음식(양념소갈비) → 첫 후보 추천, 다음 후보")
+    func pathB() async throws {
+        let service = try Self.service(#"{"food":"양념소갈비"}"#)
+        guard case .question(let question) = try await service.analyze("양념소갈비 0.5인분") else {
+            report(suite: "가까운 음식 고르기", id: "CF03", input: "양념소갈비 0.5인분", expected: "질문", actual: "바로 기록",
+                   failures: [Failure(type: .question, message: "질문 없이 기록")])
+            return
+        }
+        var failures = Self.commonFailures(question)
+        let first = question.choices.first
+        if first?.closeFood?.badge != CloseFoodTile.recommendedBadge || first?.selection?.food.name.contains("갈비") != true
+            || first?.selection?.food.category != "음식" {
+            failures.append(Failure(type: .question, message: "첫 칸 \(first?.title ?? "-") \(first?.closeFood?.badge ?? "-")"))
+        }
+        if question.choices.dropFirst().contains(where: { $0.closeFood?.badge != nil }) {
+            failures.append(Failure(type: .question, message: "추천 표시가 둘 이상"))
+        }
+        let (kcal, kcalFailures) = try await Self.kcalFailures(service, question)
+        report(suite: "가까운 음식 고르기", id: "CF03", input: "양념소갈비 0.5인분",
+               expected: "갈비 일반 음식[추천], 다음 후보(또는 종류 기준 추정), 직접 검색하기, 칸 kcal = 기록값",
+               actual: Self.describe(question) + (kcal.isEmpty ? "" : " | " + kcal), failures: failures + kcalFailures)
+    }
+
+    @Test("경로 c: 모델이 이름이 다른 일반 자료를 고름(숯불쭈꾸미 → 주꾸미, 생것) → AI 추천, 1인분 자료 없으면 100g 기준 → 수량 질문")
+    func pathC() async throws {
+        let service = try Self.service(#"{"food":"숯불쭈꾸미","portion":{"amount":250}}"#)
+        guard case .question(let question) = try await service.analyze("숯불쭈꾸미 1인분") else {
+            report(suite: "가까운 음식 고르기", id: "CF04", input: "숯불쭈꾸미 1인분", expected: "질문", actual: "바로 기록",
+                   failures: [Failure(type: .question, message: "질문 없이 기록")])
+            return
+        }
+        var failures = Self.commonFailures(question)
+        guard let first = question.choices.first else { return }
+        if first.closeFood?.badge != CloseFoodTile.aiRecommendedBadge || first.selection?.food.name.contains("주꾸미") != true {
+            failures.append(Failure(type: .question, message: "첫 칸 \(first.title) \(first.closeFood?.badge ?? "-")"))
+        }
+        if question.choices.dropFirst().contains(where: { $0.closeFood?.badge != nil }) {
+            failures.append(Failure(type: .question, message: "추천 표시가 둘 이상"))
+        }
+        // 다음 후보는 고른 것을 뺀 같은 후보 목록의 일반 음식(이름이 입력과 겹침), 같은 음식 두 번 없음
+        let ids = question.choices.compactMap { $0.closeFood?.kind == .food ? $0.selection?.food.id : nil }
+        if Set(ids).count != ids.count { failures.append(Failure(type: .question, message: "같은 음식 칸이 둘")) }
+        // 숯불 메뉴 안내(꾸밈말 표 문구)를 그대로 보여 준다
+        if !question.explanation.contains("원재료") { failures.append(Failure(type: .displayText, message: "안내 ‘\(question.explanation)’")) }
+        // 주꾸미 생것은 1인분 무게 자료가 없어 100g 값을 보여 준다. 고르면 4b 전 비슷한 음식 질문에서 첫 선택지를 고른 것과
+        // 같은 흐름(모델 분량 추정 250g)으로 기록한다(1624: 1인분 250g 130kcal, 수량 질문 없음).
+        if first.closeFood?.unitText != "100g 기준" {
+            failures.append(Failure(type: .question, message: "첫 칸 단위 \(first.closeFood?.unitText ?? "-")"))
+        }
+        var recorded = "-"
+        switch try await service.resolve(first) {
+        case .ready(let items):
+            let item = items.last
+            recorded = item.map { "\($0.count.formatted())\($0.food.servingUnit) \($0.food.baseAmount * $0.count)\($0.food.amountUnit) \($0.displayedCalories)kcal" } ?? "-"
+            if item?.count != 1 || item.map({ abs($0.food.baseAmount * $0.count - 250) > 0.5 }) != false || item?.displayedCalories != 130 {
+                failures.append(Failure(type: .calories, message: "기록 \(recorded) (기대 1인분 250g 130kcal)"))
+            }
+        case .question(let next):
+            failures.append(Failure(type: .question, message: "칸을 고른 뒤 질문: \(next.title)"))
+        }
+        report(suite: "가까운 음식 고르기", id: "CF04", input: "숯불쭈꾸미 1인분(가짜 해석기: 첫 후보 선택)",
+               expected: "주꾸미, 생것[AI 추천] 100g 기준 → 고르면 4b 전처럼 1인분 250g 130kcal, 다음 후보, 직접 검색하기",
+               actual: Self.describe(question) + " | " + question.explanation + " | 기록 " + recorded, failures: failures)
+    }
+
+    @Test("경로 d: DB 후보 없음(텐동) → [밥류 기준 추정, 직접 검색], 종류 0이면 직접 검색만", arguments: [
+        ("CF05", #"{"food":"텐동","searchTerms":["떡볶이","오징어"],"category":"밥류"}"#, ["밥류 기준 추정", CloseFoodTile.directSearchTitle]),
+        ("CF06", #"{"food":"텐동","searchTerms":["떡볶이","오징어"]}"#, [CloseFoodTile.directSearchTitle]),
+        ("CF07", #"{"food":"텐동","fail":["category"],"category":"밥류"}"#, [CloseFoodTile.directSearchTitle]),
+    ])
+    func pathD(_ id: String, _ json: String, _ expected: [String]) async throws {
+        let service = try Self.service(json)
+        guard case .question(let question) = try await service.analyze("텐동 1인분") else {
+            report(suite: "가까운 음식 고르기", id: id, input: "텐동 1인분", expected: expected.joined(separator: ", "), actual: "바로 기록",
+                   failures: [Failure(type: .question, message: "질문 없이 기록")])
+            return
+        }
+        var failures = Self.commonFailures(question)
+        if question.choices.map(\.title) != expected {
+            failures.append(Failure(type: .question, message: "칸 \(question.choices.map(\.title))"))
+        }
+        if question.choices.contains(where: { $0.closeFood?.badge != nil }) {
+            failures.append(Failure(type: .question, message: "DB 후보가 없는데 추천 표시"))
+        }
+        let (kcal, kcalFailures) = try await Self.kcalFailures(service, question)
+        // 종류 기준 추정 1인분 = 밥류 g 자료의 1인분 열량 가운데 값
+        if let category = question.choices.first(where: Self.isCategory), let entry = CategoryEstimateCatalog.entries.first(where: { $0.name == "밥류" }),
+           let serving = entry.serving {
+            let expectedKcal = serving.nutrition.calories
+            if category.closeFood?.calorieText != AIMealEntryService.tileCalories(expectedKcal) {
+                failures.append(Failure(type: .calories, message: "종류 칸 \(category.closeFood?.calorieText ?? "-") (기대 \(AIMealEntryService.tileCalories(expectedKcal)))"))
+            }
+        }
+        report(suite: "가까운 음식 고르기", id: id, input: "텐동 1인분 (\(json))", expected: expected.joined(separator: " / "),
+               actual: Self.describe(question) + (kcal.isEmpty ? "" : " | " + kcal), failures: failures + kcalFailures)
+    }
+
+    @Test("직접 검색에서 고른 음식: 입력 양과 다른 줄을 그대로 둔다")
+    func directSearchKeepsAmountAndRows() async throws {
+        let service = try Self.service(#"{"foods":["김치찌개","텐동"],"searchTerms":["떡볶이","오징어"]}"#)
+        let model = MealEntryViewModel(mealType: .lunch, analyzer: service, analysisTimeout: .seconds(120))
+        model.updateText("김치찌개 1인분이랑 텐동 2인분")
+        model.submit()
+        try await waitUntil { if case .analyzing = model.phase { false } else { true } }
+        var failures: [Failure] = []
+        var actual = "\(model.phase)"
+        if case .question(let question) = model.phase, let search = question.choices.last, search.closeFood?.kind == .directSearch {
+            model.select(search)
+            if let request = model.directSearchRequest {
+                if request.query != "텐동" { failures.append(Failure(type: .question, message: "검색어 ‘\(request.query)’")) }
+                let picked = try #require(try await FoodCatalogService().food(id: "D101-017070000-0001"))   // 김치볶음밥
+                model.finishDirectSearch(request, picked: picked)
+                try await waitUntil { if case .analyzing = model.phase { false } else { true } }
+                // 고른 뒤 이어지는 확인 질문(예: 열량 확인)은 첫 선택지(그대로 기록)로 넘긴다.
+                for _ in 0..<3 {
+                    guard case .question(let next) = model.phase, let first = next.choices.first else { break }
+                    model.select(first)
+                    try await waitUntil { if case .analyzing = model.phase { false } else { true } }
+                }
+                actual = "\(model.phase) / " + model.items.map { "\($0.food.name) \($0.count.formatted())\($0.food.servingUnit) \($0.displayedCalories)kcal" }.joined(separator: ", ")
+                let names = model.items.map(\.food.name)
+                if names.count != 2 || !names[0].contains("김치찌개") {
+                    failures.append(Failure(type: .name, message: "다른 줄이 바뀜: \(names)"))
+                }
+                if let last = model.items.last {
+                    if last.food.id != picked.id && !last.food.source.contains(picked.name) && last.food.name != picked.name {
+                        failures.append(Failure(type: .name, message: "고른 음식이 아님: \(last.food.name)"))
+                    }
+                    if last.count != 2 { failures.append(Failure(type: .amount, message: "양 \(last.count)\(last.food.servingUnit) (기대 2인분)")) }
+                }
+            } else {
+                failures.append(Failure(type: .question, message: "직접 검색 요청 없음"))
+            }
+        } else {
+            failures.append(Failure(type: .question, message: "직접 검색 칸이 있는 질문이 아님"))
+        }
+        report(suite: "가까운 음식 고르기", id: "CF08", input: "김치찌개 1인분이랑 텐동 2인분(텐동: 종류 모름 → 직접 검색에서 김치볶음밥)",
+               expected: "김치찌개 그대로, 김치볶음밥 2인분", actual: actual, failures: failures)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(120)
+        while !condition(), clock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
+    }
+}
