@@ -14,6 +14,9 @@
 - 1인분 값: DishServings.json에 1인분 무게(g, 1,000 미만)가 있는 같은 분류 g 자료마다 "100g당 값 × 1인분 무게 ÷ 100"을
   계산하고, 영양소마다 그 가운데 값을 쓴다. 계산에 쓴 1인분 무게의 가운데 값도 함께 넣는다. 5건 미만이면 비워 둔다(null).
 - 식사 추정에 맞지 않는 분류(EXCLUDED)는 뺀다.
+- 종류 분류 예시(examples, 2026-12-10 #65): 분류마다 그 분류 브랜드 없는 '음식' 자료(단위 무관)의 대표식품명을 건수가 많은 순으로
+  EXAMPLE_COUNT개(같은 건수는 이름 순). 기기 안 모델의 종류 분류 목록 "[번호. 분류 이름: 예시들]"에 쓴다.
+- 0(모름)을 골라야 하는 예(unknownExamples): 여러 음식이 섞인 한 끼를 뜻하는 말(UNKNOWN_EXAMPLES). Swift에는 쓰지 않는다.
 - 분류 코드(code)는 원본 식품대분류코드다. 음식 식품코드의 3~4번째 글자(예: D405-… → 05)와 같다(원본 19,617행 모두 확인).
 - 표시 이름(DISPLAY_NAMES)은 화면에 "{이름} 기준 추정"으로 나온다. Swift에는 분류 이름을 쓰지 않는다.
 
@@ -38,6 +41,9 @@ OUTPUT = ROOT / "ONEULSIK/Resource/Data/CategoryEstimates.json"
 EXPECTED_SHA256 = "1ef3551f9a1d0ee87891d6306fa22bbd6a7ffcc90f2c70a4a184dbfe3fce6ea6"
 MINIMUM_ROWS = 10
 MINIMUM_SERVINGS = 5
+EXAMPLE_COUNT = 6
+# 0(모름)을 골라야 하는 예: 여러 음식이 섞인 한 끼(분류 하나의 가운데 값으로 계산하면 크게 틀린다. 예: 한솥 새치도시락 → 김치류 27kcal)
+UNKNOWN_EXAMPLES = ["도시락", "정식", "세트", "뷔페", "한상", "코스"]
 SERVING_LIMIT = 1000
 
 # 원본 대분류명 → 화면 표시 이름
@@ -92,6 +98,7 @@ def build(source):
 
     groups = collections.defaultdict(list)
     serving_groups = collections.defaultdict(list)
+    representatives = collections.defaultdict(collections.Counter)
     seen_categories = collections.Counter()
     codes = {}
     book = openpyxl.load_workbook(source, read_only=True, data_only=True)
@@ -109,6 +116,9 @@ def build(source):
                 sys.exit(f"식품코드와 대분류코드가 맞지 않음: {food_id} {code} {category}")
             unit, *nutrients = foods[food_id]
             seen_categories[category] += 1
+            representative = str(row.get("대표식품명") or "").strip()
+            if representative:
+                representatives[category][representative] += 1
             groups[(category, unit)].append(nutrients)
             serving = servings.get(food_id)
             if serving and serving[1] == unit and serving[0] < SERVING_LIMIT:
@@ -148,6 +158,7 @@ def build(source):
         categories.append({
             "id": len(categories) + 1, "code": codes[category], "sourceName": category, "name": name,
             "count": len(rows),
+            "examples": [name for name, _ in sorted(representatives[category].items(), key=lambda item: (-item[1], item[0]))[:EXAMPLE_COUNT]],
             "per100g": {key: rounded(median([row[index] for row in rows])) for index, key in enumerate(keys)},
             "caloriesQuartiles": [rounded(quartiles[0]), rounded(quartiles[2])],
             "serving": serving,
@@ -170,6 +181,10 @@ def render(digest, source_name, categories, excluded):
                      "(짝수 건이면 가운데 두 값의 평균, 입력이 g일 때). 1인분 값은 DishServings.json에 1인분 무게(g, 1,000 미만)가 있는 자료마다 "
                      "100g당 값 × 1인분 무게 ÷ 100을 계산한 값의 가운데 값이고, 계산에 쓴 1인분 무게의 가운데 값을 함께 둔다(5건 미만이면 비운다). "
                      "g 자료가 10건 미만인 분류는 쓰지 않는다. mL 자료는 넣지 않는다(2026-12-10, #63). 생성: Scripts/build_category_estimates.py",
+        "unknownExamples": {
+            "description": "여러 음식이 섞인 한 끼(도시락·정식·세트 등)는 분류 하나로 계산하지 않고 0(모름)을 고른다",
+            "words": UNKNOWN_EXAMPLES,
+        },
         "excluded": excluded,
         "categories": categories,
     }
@@ -187,7 +202,7 @@ def main():
         low, high = category["caloriesQuartiles"]
         serving = category["serving"]
         line = (f'{category["id"]:>2} {category["name"]:<8} g {category["count"]:>4}건 100g당 {category["per100g"]["calories"]}kcal '
-                f'(사분위 {low}~{high})')
+                f'(사분위 {low}~{high}) 예시 {", ".join(category["examples"])}')
         if serving:
             s_low, s_high = serving["caloriesQuartiles"]
             spread = (s_high - s_low) / serving["nutrition"]["calories"]

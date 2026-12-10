@@ -9,6 +9,17 @@
   "displayFormat": "{name} 기준 추정",
   "basisFormat": "{name} 자료 가운데 값 기준",
   "basisNote": "번들 DB '음식' 분류의 브랜드 없는 g 기준 자료를 식품대분류별로 모아 100g당 열량·탄단지 각각의 가운데 값을 쓴다(짝수 건이면 가운데 두 값의 평균, 입력이 g일 때). 1인분 값은 DishServings.json에 1인분 무게(g, 1,000 미만)가 있는 자료마다 100g당 값 × 1인분 무게 ÷ 100을 계산한 값의 가운데 값이고, 계산에 쓴 1인분 무게의 가운데 값을 함께 둔다(5건 미만이면 비운다). g 자료가 10건 미만인 분류는 쓰지 않는다. mL 자료는 넣지 않는다(2026-12-10, #63). 생성: Scripts/build_category_estimates.py",
+  "unknownExamples": {
+    "description": "여러 음식이 섞인 한 끼(도시락·정식·세트 등)는 분류 하나로 계산하지 않고 0(모름)을 고른다",
+    "words": [
+      "도시락",
+      "정식",
+      "세트",
+      "뷔페",
+      "한상",
+      "코스"
+    ]
+  },
   "excluded": {
     "음료 및 차류": "음료",
     "장류, 양념류": "장·양념",
@@ -26,6 +37,14 @@
       "sourceName": "밥류",
       "name": "밥류",
       "count": 101,
+      "examples": [
+        "볶음밥",
+        "김밥",
+        "비빔밥",
+        "초밥",
+        "덮밥",
+        "잡곡밥"
+      ],
       "per100g": {
         "calories": 159,
         "carbohydrateGrams": 24.58,
@@ -57,6 +76,14 @@
       "sourceName": "죽 및 스프류",
       "name": "죽·스프류",
       "count": 34,
+      "examples": [
+        "닭죽",
+        "쌀죽(흰죽)",
+        "스프",
+        "채소죽",
+        "호박죽",
+        "소고기버섯죽"
+      ],
       "per100g": {
         "calories": 58,
         "carbohydrateGrams": 11.29,
@@ -88,6 +115,14 @@
       "sourceName": "면 및 만두류",
       "name": "면·만두류",
       "count": 88,
+      "examples": [
+        "라면",
+        "스파게티",
+        "칼국수",
+        "국수",
+        "떡국",
+        "떡만두국"
+      ],
       "per100g": {
         "calories": 97,
         "carbohydrateGrams": 14.4,
@@ -119,6 +154,14 @@
       "sourceName": "국 및 탕류",
       "name": "국·탕류",
       "count": 93,
+      "examples": [
+        "된장국",
+        "미역국",
+        "무국",
+        "콩나물국",
+        "육개장",
+        "북어국"
+      ],
       "per100g": {
         "calories": 25,
         "carbohydrateGrams": 1.78,
@@ -150,6 +193,14 @@
       "sourceName": "찌개 및 전골류",
       "name": "찌개·전골류",
       "count": 64,
+      "examples": [
+        "김치찌개",
+        "된장찌개",
+        "매운탕",
+        "두부찌개",
+        "청국장찌개",
+        "부대찌개"
+      ],
       "per100g": {
         "calories": 51.5,
         "carbohydrateGrams": 2.95,
@@ -181,6 +232,14 @@
       "sourceName": "찜류",
       "name": "찜류",
       "count": 45,
+      "examples": [
+        "돼지갈비찜",
+        "달걀찜",
+        "닭찜",
+        "깻잎찜",
+        "김치찜",
+        "소갈비찜"
+      ],
       "per100g": {
         "calories": 108,
         "carbohydrateGrams": 5.96,
@@ -212,6 +271,14 @@
       "sourceName": "구이류",
       "name": "구이류",
       "count": 57,
+      "examples": [
+        "고등어구이",
+        "갈치구이",
+        "돼지불고기",
+        "소불고기",
+        "가자미구이",
+        "돼지갈비구이"
+      ],
       "per100g": {
         "calories": 229,
         "carbohydrateGrams": 4.89,
@@ -243,6 +310,14 @@
       "sourceName": "전·적 및 부침류",
       "name": "전·부침류",
       "count": 48,
+      "examples": [
+        "달걀말이",
+        "녹두빈대떡",
+        "완자전",
+        "파전",
+        "김치전",
+        "두부부침"
+      ],
       "per100g": {
         "calories": 176,
         "carbohydrateGrams": 10.21,
@@ -274,6 +349,14 @@
       "sourceName": "볶음류",
       "name": "볶음류",
       "count": 77,
+      "examples": [
+        "돼지고기볶음",
+        "잔멸치볶음",
+        "감자볶음",
+        "떡볶이",
+        "김치볶음",
+        "어묵볶음"
+      ],
       "per100g": {
         "calories": 134,
         "carbohydrateGrams": 9.51,
@@ -305,6 +388,14 @@
       "sourceName": "조림류",
       "name": "조림류",
       "count": 38,
+      "examples": [
+        "장조림",
+        "고등어조림",
+        "꽁치조림",
+        "닭조림",
+        "두부조림",
+        "소고기 장조림"
+      ],
       "per100g": {
         "calories": 142,
         "carbohydrateGrams": 8.8,
@@ -336,6 +427,14 @@
       "sourceName": "튀김류",
       "name": "튀김류",
       "count": 41,
+      "examples": [
+        "닭튀김",
+        "돈가스",
+        "고구마맛탕",
+        "생선까스",
+        "고구마튀김",
+        "오징어탕수"
+      ],
       "per100g": {
         "calories": 302,
         "carbohydrateGrams": 20.57,
@@ -367,6 +466,14 @@
       "sourceName": "나물·숙채류",
       "name": "나물류",
       "count": 34,
+      "examples": [
+        "콩나물무침",
+        "숙주나물",
+        "시금치나물",
+        "고구마줄기나물",
+        "열무나물",
+        "취나물"
+      ],
       "per100g": {
         "calories": 82.5,
         "carbohydrateGrams": 5.76,
@@ -398,6 +505,14 @@
       "sourceName": "생채·무침류",
       "name": "무침류",
       "count": 79,
+      "examples": [
+        "오이생채",
+        "샐러드",
+        "무생채",
+        "부추무침",
+        "도라지생채",
+        "오징어무침"
+      ],
       "per100g": {
         "calories": 75,
         "carbohydrateGrams": 8.6,
@@ -429,6 +544,14 @@
       "sourceName": "김치류",
       "name": "김치류",
       "count": 32,
+      "examples": [
+        "깻잎김치",
+        "배추김치",
+        "부추김치",
+        "오이김치",
+        "고들빼기김치",
+        "깍두기"
+      ],
       "per100g": {
         "calories": 37.5,
         "carbohydrateGrams": 6.23,
@@ -460,6 +583,14 @@
       "sourceName": "빵 및 과자류",
       "name": "빵·과자류",
       "count": 109,
+      "examples": [
+        "샌드위치",
+        "피자",
+        "햄버거",
+        "송편",
+        "경단",
+        "찹쌀떡"
+      ],
       "per100g": {
         "calories": 251,
         "carbohydrateGrams": 44.01,

@@ -271,6 +271,9 @@ def with_manual_medians(raw):
         # 100당 영양값을 손으로 적은 것이다. 다시 계산하지 않고 그대로 둔다(검증은 validate_food_references.py).
         if "guideSource" in (entry.get("sameNameMedian") or {}):
             continue
+        # 업체 제품 이름 끝말 가운데 값(#65, Scripts/build_suffix_product_references.py가 만든 항목)은 그 스크립트가 계산한다.
+        if entry.get("basisNote", "").startswith("제품 이름 끝말 가운데 값(#65)"):
+            continue
         row = database.execute("SELECT * FROM foods WHERE id = ?", (entry["referenceID"],)).fetchone()
         median = None
         # 지정 자료 고정(pinnedReference, 2026-12-07 사용자 결정): 외부 근거에 맞춰 일부러 지정한 자료라 가운데 값을 넣지 않는다.

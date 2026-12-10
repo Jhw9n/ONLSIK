@@ -115,6 +115,12 @@ def main():
                         or any(not isinstance(median[column], (int, float)) or not math.isfinite(median[column]) or median[column] < 0
                                for column in ("calories", "carbohydrates", "protein", "fat"))):
                     raise ValueError(f"Invalid guide nutrition: {entry['name']}")
+            elif entry.get("basisNote", "").startswith("제품 이름 끝말 가운데 값(#65)"):
+                # 업체 제품 이름 끝말 가운데 값(#65): 이름이 음식으로 끝나는 업체 제품 묶음의 가운데 값. 생성 스크립트로 다시 계산해 같아야 한다.
+                from build_suffix_product_references import build as build_suffix
+                expected_entry = next((item for item in build_suffix()[0] if item["name"] == entry["name"]), None)
+                if expected_entry is None or entry != expected_entry or entry.get("allowsBrandedProduct") is not True:
+                    raise ValueError(f"Invalid suffix product median: {entry['name']}")
             elif "sameNameMedian" in entry:
                 same = database.execute(
                     "SELECT * FROM foods WHERE category = '음식' AND brand = '' AND name = ? AND basis_unit = ?",
