@@ -15,7 +15,7 @@
    - 묶음이 MINIMUM_PRODUCTS개 미만이면 만들지 않고 알린다.
 3. 100g당 열량·탄수화물·단백질·지방은 열량으로 정렬한 가운데 제품(짝수면 가운데 두 제품의 평균, D5)이다.
    1개 분량은 포장 무게의 가운데 값(짝수면 가운데 두 값의 평균)이다. 단, 개당 무게 표(PieceWeights.json, #57)에 그 음식의
-   1개 무게가 이미 있으면 그 값을 쓴다(예: 핫바 100g = 단품 포장 가운데 값. 이 묶음은 여러 개 든 봉지 포장이 섞여 포장 무게 가운데 값이 500g이다). 지정 자료(referenceID)는 가운데 제품(짝수면 둘 중 열량이 낮은 쪽).
+   1개 무게가 이미 있으면 그 값을 쓴다. 사용자가 정한 분량(PORTION_DECISIONS, 예: 리조또 400g = 식당 한 접시)은 둘보다 우선한다(예: 핫바 100g = 단품 포장 가운데 값. 이 묶음은 여러 개 든 봉지 포장이 섞여 포장 무게 가운데 값이 500g이다). 지정 자료(referenceID)는 가운데 제품(짝수면 둘 중 열량이 낮은 쪽).
 4. 참고표 항목은 기존 필드로만 적는다: allowsBrandedProduct(업체 제품 자료를 가리킴), sameNameMedian(묶음 가운데 값, count = 제품 수),
    estimatedPortions(FOODS의 단위 = 1개 분량). 앱 카드는 "이름이 '{음식}'으로 끝나는 제품 N개 가운데 값 기준"을 보여 준다.
    생성 항목은 basisNote가 GENERATED_PREFIX로 시작한다(build_dish_order_aliases.py는 이 항목의 sameNameMedian을 다시 계산하지 않는다).
@@ -45,6 +45,11 @@ DISH_ALIAS_PREFIX = "어순 별칭(#51)"
 # 음식 → 1개 분량을 적을 단위(estimatedPortions 키). 수량 없는 입력은 앱 규칙대로 "인분"이 있으면 1인분, 없으면 첫 단위다
 # (AIMealEntryService.inputWithAssumedUnit, 참고표 규칙). 리조또는 한 접시 음식이라 1인분, 핫바·컵밥은 한 개씩 사 먹는 음식이라 1개.
 FOODS = {"리조또": ["개", "인분"], "핫바": ["개"], "컵밥": ["개"]}
+# 1개 분량을 사용자가 정한 음식(포장 무게 가운데 값·개당 무게 표보다 우선): 음식 → (g, basisNote에 남길 근거)
+PORTION_DECISIONS = {
+    "리조또": (400, "1인분·1개 400g은 식당 한 접시 기준 내부 기준(사용자 결정, 2026-12-10; 식당 1접시 300~400g 내외, "
+                   "식약처 리조또 밀키트 2건 1인분 약 405~444g). 편의점 제품 포장 무게 가운데 값 230g은 쓰지 않음"),
+}
 GUIDE_VALUES = {}
 MINIMUM_PRODUCTS = 5
 TRAILING_NOTE = re.compile(r"\s*[(\[][^()\[\]]*[)\]]\s*$")
@@ -117,14 +122,16 @@ def entry(food, rows):
     package_weight = rounded(middle([row["package_amount"] for row in rows]))
     piece = next((entry for entry in json.loads((DATA / "PieceWeights.json").read_text())["entries"]
                   if entry["unit"] == "개" and normalized(food) in map(normalized, entry["names"])), None)
-    weight = piece["grams"] if piece else package_weight
+    decision = PORTION_DECISIONS.get(food)
+    weight = decision[0] if decision else piece["grams"] if piece else package_weight
     quartiles = statistics.quantiles([row["calories"] for row in rows], n=4)
     note = (f"{GENERATED_PREFIX}: '음식' 자료에 '{food}'가 없고 외식 영양성분 자료집(2012~2017)에도 없어, 이름이 '{food}'{direction(food)} 끝나는 "
             f"업체 제품(g, 포장 무게 있음, 원료 제품 제외) {len(rows)}개의 100g당 가운데 값"
             f"({'가운데 두 제품 평균' if len(picked) == 2 else '가운데 제품'}, 100g당 {median['calories']}kcal, "
-            f"사분위 {rounded(quartiles[0])}~{rounded(quartiles[2])})을 쓴다. 1개·1인분은 "
-            + (f"개당 무게 표(PieceWeights.json, #57)의 {weight}g(이 묶음의 포장 무게 가운데 값 {package_weight}g은 여러 개 든 포장이 섞인 값이라 쓰지 않음). "
-               if piece else f"포장 무게 가운데 값 {weight}g. ")
+            f"사분위 {rounded(quartiles[0])}~{rounded(quartiles[2])})을 쓴다. "
+            + (f"{decision[1]}. " if decision
+               else f"1개·1인분은 개당 무게 표(PieceWeights.json, #57)의 {weight}g(이 묶음의 포장 무게 가운데 값 {package_weight}g은 여러 개 든 포장이 섞인 값이라 쓰지 않음). "
+               if piece else f"1개·1인분은 포장 무게 가운데 값 {weight}g. ")
             + "생성: Scripts/build_suffix_product_references.py")
     return {
         "name": food,
