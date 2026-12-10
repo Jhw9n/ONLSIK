@@ -1611,6 +1611,14 @@ final class AIMealEntryService: MealEntryAnalyzing {
     /// 참고표에 없는 단위는 수량 질문(무게는 묻지 않음). 카드·기록 이름은 입력 이름이고, 출처는 "{출처} · {업체명} {제품명} 영양값 기준".
     private func resolveBrandedReference(_ input: MealFoodInput, reference: FoodReference, food: FoodCatalogItem,
                                          items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
+        var input = input
+        // 수량·단위를 적지 않은 입력은 참고표 단위 규칙(inputWithAssumedUnit과 같음): estimatedPortions에 인분이 있으면 1인분,
+        // 없으면 그 첫 단위(예: 한 개씩 먹는 음식은 1개, #65).
+        if input.omittedUnit || input.omittedQuantity, !["g", "mL"].contains(input.unit),
+           reference.estimatedAmount(for: "인분", food: food) == nil,
+           let unit = reference.estimatedPortions?.keys.sorted().first(where: { reference.estimatedAmount(for: $0, food: food) != nil }) {
+            input = input.withUnit(unit)
+        }
         let amount: Double
         let origin: MealPortionBasis
         if input.unit == "g" || input.unit == "mL" {
@@ -1623,14 +1631,19 @@ final class AIMealEntryService: MealEntryAnalyzing {
         } else {
             return amountQuestion(input, items: items, remaining: remaining)
         }
+        // 이름이 음식으로 끝나는 업체 제품 묶음의 가운데 값(sameNameMedian, #65)이 있으면 지정 제품 대신 그 값을 쓴다.
+        let suffixMedian = reference.sameNameMedian.flatMap { $0.guideSource == nil ? $0 : nil }
+        let valued = suffixMedian == nil ? food : reference.applyingSameNameMedian(to: food)
+        let basis = suffixMedian.map { ProductBasisText.suffixMedianBasis(name: reference.name, count: $0.count) }
         let adjusted = FoodCatalogItem(id: food.id, name: input.name, servingUnit: input.unit,
-            servingGrams: food.amountUnit == "g" ? amount : 0, nutrition: food.nutrition(for: amount / food.baseAmount),
+            servingGrams: food.amountUnit == "g" ? amount : 0, nutrition: valued.nutrition(for: amount / food.baseAmount),
             servingMilliliters: food.amountUnit == "mL" ? amount : 0, brand: "",
-            source: "\(food.source) · \([food.brand, food.name].filter { !$0.isEmpty }.joined(separator: " ")) 영양값 기준",
+            source: "\(food.source) · \(basis ?? [food.brand, food.name].filter { !$0.isEmpty }.joined(separator: " ") + " 영양값") 기준",
             sourceDate: food.sourceDate, category: food.category)
         // 영양 근거는 같은 이름 제품의 가운데 제품 규칙(#41 E)과 같은 database다(출처도 같은 "{업체명} {제품명}" 형식).
         var item = MealEntryItem(food: adjusted, servingCount: input.quantity, portionBasis: origin, nutritionBasis: .database)
-        item.productNote = ProductBasisText.product(brand: food.brand, name: food.name, recordedName: input.name)
+        item.productNote = basis.map(ProductBasisText.note)
+            ?? ProductBasisText.product(brand: food.brand, name: food.name, recordedName: input.name)
         if input.omittedQuantity { item.quantityNote = MealEntryItem.assumedQuantityNote(unit: input.unit) }
         guard item.isValid else { throw MealEntryError.invalidResult }
         MealDebugLog.log("업체 제품 참고표: \(input.name) → \(food.id) \(food.recordedName), 1\(input.unit) \(amount)\(food.amountUnit)")

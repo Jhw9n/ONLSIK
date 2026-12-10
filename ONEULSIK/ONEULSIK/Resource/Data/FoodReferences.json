@@ -1150,6 +1150,76 @@
     "basisNote": "2026-12-07 데이터 보강(#55, 평가 세트 3a): 까르보나라는 음식 DB '스파게티 까르보나라소스'(100g당 235kcal)와 같은 음식(별칭). 1인분 400g은 식약처 「외식 영양성분 자료집」 제2권(2013, https://www.foodsafetykorea.go.kr/upload/mkisna/2013.pdf, SHA-256 3dbbf29e58131288efb928367cf71848da78e4876db4874521dcf2dab1716316) 60쪽(자료집 쪽 번호) 크림소스스파게티 1큰접시 400g 838kcal의 무게(같은 크림소스 스파게티)."
   },
   {
+    "name": "리조또",
+    "aliases": [],
+    "referenceID": "P110-400040000-0770",
+    "referenceName": "한우버섯리조또",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-09-29",
+    "category": "가공식품",
+    "allowsBrandedProduct": true,
+    "estimatedPortions": {
+      "개": 230,
+      "인분": 230
+    },
+    "basisNote": "제품 이름 끝말 가운데 값(#65): '음식' 자료에 '리조또'가 없고 외식 영양성분 자료집(2012~2017)에도 없어, 이름이 '리조또'로 끝나는 업체 제품(g, 포장 무게 있음, 원료 제품 제외) 155개의 100g당 가운데 값(가운데 제품, 100g당 139kcal, 사분위 98~170)을 쓴다. 1개·1인분은 포장 무게 가운데 값 230g. 생성: Scripts/build_suffix_product_references.py",
+    "sameNameMedian": {
+      "count": 155,
+      "unit": "g",
+      "calories": 139,
+      "carbohydrates": 20,
+      "protein": 6.67,
+      "fat": 3.87
+    }
+  },
+  {
+    "name": "핫바",
+    "aliases": [],
+    "referenceID": "P120-104010400-0332",
+    "referenceName": "깻잎 찹찹핫바",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-09-29",
+    "category": "가공식품",
+    "allowsBrandedProduct": true,
+    "estimatedPortions": {
+      "개": 100
+    },
+    "basisNote": "제품 이름 끝말 가운데 값(#65): '음식' 자료에 '핫바'가 없고 외식 영양성분 자료집(2012~2017)에도 없어, 이름이 '핫바'로 끝나는 업체 제품(g, 포장 무게 있음, 원료 제품 제외) 97개의 100g당 가운데 값(가운데 제품, 100g당 140kcal, 사분위 117~171)을 쓴다. 1개·1인분은 개당 무게 표(PieceWeights.json, #57)의 100g(이 묶음의 포장 무게 가운데 값 500g은 여러 개 든 포장이 섞인 값이라 쓰지 않음). 생성: Scripts/build_suffix_product_references.py",
+    "sameNameMedian": {
+      "count": 97,
+      "unit": "g",
+      "calories": 140,
+      "carbohydrates": 10,
+      "protein": 9,
+      "fat": 7
+    }
+  },
+  {
+    "name": "컵밥",
+    "aliases": [],
+    "referenceID": "P123-201020300-0010",
+    "referenceName": "24/7 크라비아 컵밥",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-09-29",
+    "category": "가공식품",
+    "allowsBrandedProduct": true,
+    "estimatedPortions": {
+      "개": 257
+    },
+    "basisNote": "제품 이름 끝말 가운데 값(#65): '음식' 자료에 '컵밥'가 없고 외식 영양성분 자료집(2012~2017)에도 없어, 이름이 '컵밥'으로 끝나는 업체 제품(g, 포장 무게 있음, 원료 제품 제외) 60개의 100g당 가운데 값(가운데 두 제품 평균, 100g당 174kcal, 사분위 153~193)을 쓴다. 1개·1인분은 포장 무게 가운데 값 257g. 생성: Scripts/build_suffix_product_references.py",
+    "sameNameMedian": {
+      "count": 60,
+      "unit": "g",
+      "calories": 174,
+      "carbohydrates": 29.92,
+      "protein": 6.095,
+      "fat": 3.35
+    }
+  },
+  {
     "name": "흑미가래떡",
     "aliases": [],
     "referenceID": "D302-053440000-0001",

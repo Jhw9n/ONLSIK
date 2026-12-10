@@ -78,14 +78,14 @@ struct MealEntryItem: Identifiable {
 
     /// 수량을 적지 않아 1단위로 가정했을 때의 화면 문구. 예: "수량이 없어서 1인분으로 가정했어요"
     static func assumedQuantityNote(unit: String) -> String {
-        let particle: String
-        if let last = unit.unicodeScalars.last, (0xAC00...0xD7A3).contains(last.value) {
-            let final = (last.value - 0xAC00) % 28
-            particle = final == 0 || final == 8 ? "로" : "으로"   // 받침 없음 또는 ㄹ 받침
-        } else {
-            particle = "로"
-        }
-        return "수량이 없어서 1\(unit)\(particle) 가정했어요"
+        "수량이 없어서 1\(unit)\(directionParticle(unit)) 가정했어요"
+    }
+
+    /// "으로"/"로": 받침이 없거나 ㄹ 받침이면 "로"
+    static func directionParticle(_ word: String) -> String {
+        guard let last = word.unicodeScalars.last, (0xAC00...0xD7A3).contains(last.value) else { return "로" }
+        let final = (last.value - 0xAC00) % 28
+        return final == 0 || final == 8 ? "로" : "으로"
     }
     var amountDescription: String {
         if food.servingUnit == "g" || food.servingUnit == "mL" {
