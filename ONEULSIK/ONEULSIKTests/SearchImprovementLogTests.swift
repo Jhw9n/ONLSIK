@@ -28,12 +28,32 @@ struct SearchImprovementLogTests {
         MealEntryItem(food: food, servingCount: 1, nutritionBasis: basis)
     }
 
-    private static func choice(_ id: String, _ title: String, _ food: FoodCatalogItem, input: String, estimate: Bool = false) -> MealEntryChoice {
+    private static func choice(_ id: String, _ title: String, _ food: FoodCatalogItem, input: String) -> MealEntryChoice {
         let foodInput = MealFoodInput(name: input, sourceText: input, quantity: 1, unit: "인분", brand: "")
-        var choice = MealEntryChoice(id: id, title: title, items: [item(food)],
-                                     selection: MealFoodSelection(input: foodInput, food: food))
-        if estimate { choice.estimateInput = foodInput }
-        return choice
+        return MealEntryChoice(id: id, title: title, items: [item(food)],
+                               selection: MealFoodSelection(input: foodInput, food: food))
+    }
+
+    /// 가까운 음식 고르기(#63 4b) 칸. 음식·종류 칸은 고르면 칸의 항목을 기록한다(가짜 분석기는 선택지 items로 기록).
+    private static func tile(_ id: String, _ food: FoodCatalogItem, input: String, kind: CloseFoodTile.Kind = .food,
+                             badge: String? = nil, earlier: [MealEntryItem] = []) -> MealEntryChoice {
+        let foodInput = MealFoodInput(name: input, sourceText: input, quantity: 1, unit: "인분", brand: "")
+        var recorded = item(food)
+        recorded = MealEntryItem(food: recorded.food, servingCount: 1, nutritionBasis: .similarFood)
+        return MealEntryChoice(id: id, title: food.name, items: earlier + [recorded],
+            selection: MealFoodSelection(input: foodInput, food: food, isSimilar: true),
+            closeFood: CloseFoodTile(kind: kind, badge: badge, calorieText: AIMealEntryService.tileCalories(food.nutrition.calories),
+                                     unitText: CloseFoodTile.servingBasisText, needsAmount: true))
+    }
+
+    private static func searchTile(input: String, earlier: [MealEntryItem] = []) -> MealEntryChoice {
+        MealEntryChoice(id: "direct-search", title: CloseFoodTile.directSearchTitle, items: earlier,
+            closeFood: CloseFoodTile(kind: .directSearch,
+                                     searchInput: MealFoodInput(name: input, sourceText: input, quantity: 1, unit: "인분", brand: "")))
+    }
+
+    private static func closeFoodQuestion(_ choices: [MealEntryChoice]) -> MealEntryQuestion {
+        MealEntryQuestion(title: CloseFoodTile.questionTitle, explanation: "", choices: choices)
     }
 
     private func run(_ text: String, analyzer: ScriptedAnalyzer, log: SearchImprovementLog,
@@ -95,20 +115,23 @@ struct SearchImprovementLogTests {
         log.clear()
     }
 
-    @Test("b 비슷한 음식 질문 → 수락, d 거절")
+    @Test("b 가까운 음식 고르기 → 추천 칸 수락, 다른 음식 칸은 d")
     func similarQuestion() async throws {
+        // 2026-12-10(#63 4b): "비슷한 음식 기준으로 기록할까요?"와 "목록에 없어요"가 가까운 음식 고르기 화면으로 바뀌었다.
         let suggested = Self.food("D405-297470000-0001", "선지해장국 내장")
-        let question = MealEntryQuestion(title: "비슷한 음식 기준으로 기록할까요?", explanation: "",
-                                         choices: [Self.choice("first", "선지해장국 내장", suggested, input: "선지해장국"),
-                                                   Self.choice("none", "목록에 없어요", Self.food("estimate", "선지해장국"), input: "선지해장국", estimate: true)])
+        let other = Self.food("D105-256230000-0001", "해장국 선지", kcalPer100: 29)
+        let question = Self.closeFoodQuestion([
+            Self.tile("first", suggested, input: "선지해장국", badge: CloseFoodTile.recommendedBadge),
+            Self.tile("second", other, input: "선지해장국"),
+            Self.searchTile(input: "선지해장국")])
         let accepted = Self.temporaryLog()
         _ = try await run("선지해장국", analyzer: ScriptedAnalyzer { .question(question) }, log: accepted, select: 0)
-        check("SL02", "비슷한 음식 질문에서 첫 제안 선택", accepted.entries(), reasons: [.similarQuestion], action: .accepted)
+        check("SL02", "가까운 음식 고르기에서 추천 칸 선택", accepted.entries(), reasons: [.similarQuestion], action: .accepted)
         accepted.clear()
-        let rejected = Self.temporaryLog()
-        _ = try await run("선지해장국", analyzer: ScriptedAnalyzer { .question(question) }, log: rejected, select: 1)
-        check("SL03", "비슷한 음식 질문에서 ‘목록에 없어요’ 선택", rejected.entries(), reasons: [.similarQuestion, .userChangedChoice], action: .rejected)
-        rejected.clear()
+        let changed = Self.temporaryLog()
+        _ = try await run("선지해장국", analyzer: ScriptedAnalyzer { .question(question) }, log: changed, select: 1)
+        check("SL03", "가까운 음식 고르기에서 다른 음식 칸 선택", changed.entries(), reasons: [.similarQuestion, .userChangedChoice], action: .otherItem)
+        changed.clear()
     }
 
     @Test("c 이름 다름(질문 없이 기록)")
@@ -215,10 +238,10 @@ struct SearchImprovementLogTests {
         let earlier = Self.item(Self.food("D-KIMBAP", "김밥", kcalPer100: 300))
         let suggested = Self.food("D405-297470000-0001", "선지해장국 내장", kcalPer100: 62)
         let input = MealFoodInput(name: "선지해장국", sourceText: "선지해장국", quantity: 1, unit: "인분", brand: "")
-        let question = MealEntryQuestion(title: "비슷한 음식 기준으로 기록할까요?", explanation: "", choices: [
-            MealEntryChoice(id: "first", title: "선지해장국 내장", items: [earlier],
-                            selection: MealFoodSelection(input: input, food: suggested, isSimilar: true)),
-            { var c = MealEntryChoice(id: "none", title: "목록에 없어요", items: [earlier]); c.estimateInput = input; return c }()
+        _ = input
+        let question = Self.closeFoodQuestion([
+            Self.tile("first", suggested, input: "선지해장국", badge: CloseFoodTile.recommendedBadge, earlier: [earlier]),
+            Self.tile("second", Self.food("D105-256230000-0001", "해장국 선지", kcalPer100: 29), input: "선지해장국", earlier: [earlier])
         ])
         let log = Self.temporaryLog()
         _ = try await run("김밥 한 줄이랑 선지해장국", analyzer: ScriptedAnalyzer { .question(question) }, log: log, select: 1)
@@ -228,22 +251,24 @@ struct SearchImprovementLogTests {
         if entry?.suggestedName != "선지해장국 내장" || entry?.suggestedKcal != 62 || entry?.suggestedKcalBasis != "100g당" {
             failures.append(Failure(type: .error, message: "제안 \(entry?.suggestedName ?? "-") \(entry?.suggestedKcal ?? -1) \(entry?.suggestedKcalBasis ?? "-")"))
         }
-        if entry?.selectedName?.contains("김밥") == true || entry?.selectedKcal != nil {
+        if entry?.selectedName?.contains("김밥") == true || entry?.selectedName != "해장국 선지" || entry?.selectedKcal != 29 {
             failures.append(Failure(type: .error, message: "선택 \(entry?.selectedName ?? "-") \(entry?.selectedKcal ?? -1)"))
         }
         if entry?.summary.contains("제안 선지해장국 내장 62kcal(100g당)") != true {
             failures.append(Failure(type: .error, message: "문구에 kcal 기준 없음"))
         }
-        report(suite: "검색 개선 기록", id: "SL11", input: "김밥 한 줄이랑 선지해장국(비슷한 음식 질문에서 목록에 없어요)",
-               expected: "제안 선지해장국 내장 62kcal(100g당), 선택 AI 영양 추정, 경우 b,d",
+        report(suite: "검색 개선 기록", id: "SL11", input: "김밥 한 줄이랑 선지해장국(가까운 음식 고르기에서 다른 음식 칸)",
+               expected: "제안 선지해장국 내장 62kcal(100g당), 선택 해장국 선지 29kcal, 경우 b,d",
                actual: entry?.summary ?? "기록 없음", failures: failures)
         log.clear()
     }
 
-    @Test("대체 항목 거절: 옻닭해장국 비슷한 음식 질문에서 목록에 없어요 → b, d")
+    @Test("대체 항목: 옻닭해장국 가까운 음식 고르기에서 직접 검색(삼계탕) → b, d, 직접 검색")
     func substituteRejected() async throws {
         // 실제 분석 경로(AIMealEntryService + 가짜 해석기, M253과 같은 응답). 전체 테스트 중에는 DB 검색이 늦어 분석 제한 시간을 넉넉히 둔다.
-        let json = #"{"food":"옻닭해장국","portion":{"amount":1,"unit":"인분"},"estimate":{"referenceFood":"삼계탕","amount":700,"amountUnit":"g","calories":80,"carbohydrate":3,"protein":9,"fat":3.5,"ingredients":"닭, 옻나무, 마늘, 대추"}}"#
+        // 2026-12-10(#63 4b): "목록에 없어요"(AI 영양 추정)가 없어졌다. 2차: 추천이 있는 화면에는 종류 기준 추정 칸이 없어
+        // [닭백숙, 직접 검색]이고, 닭백숙 대신 직접 검색에서 삼계탕을 고른다.
+        let json = #"{"food":"옻닭해장국","portion":{"amount":1,"unit":"인분"}}"#
         let script = try JSONDecoder().decode(MealCase.LLM.self, from: Data(json.utf8))
         let service = AIMealEntryService(interpreter: FakeMealFoodInterpreter(script: script), catalog: FoodCatalogService())
         let log = Self.temporaryLog()
@@ -253,16 +278,28 @@ struct SearchImprovementLogTests {
         try await waitLong { if case .analyzing = model.phase { return false } else { return true } }
         var failures: [Failure] = []
         var shown = "질문 없음(\(model.phase))"
+        var picked = ""
         if case .question(let question) = model.phase {
             shown = "\(question.title) → \(question.choices.map(\.title).joined(separator: ", "))"
-            if !question.title.contains("비슷한 음식") || question.choices.first?.title != "닭백숙" {
-                failures.append(Failure(type: .question, message: "대체 질문 아님: \(shown)"))
+            if !question.isCloseFoodQuestion || question.choices.first?.title != "닭백숙"
+                || question.choices.first?.closeFood?.badge != CloseFoodTile.recommendedBadge {
+                failures.append(Failure(type: .question, message: "대체 칸 화면 아님: \(shown)"))
             }
-            if let reject = question.choices.first(where: { $0.title == AIMealEntryService.estimateChoiceTitle }) {
-                model.select(reject)
-                try await waitLong { if case .analyzing = model.phase { return false } else { return true } }
+            if question.choices.map(\.title) != ["닭백숙", CloseFoodTile.directSearchTitle] {
+                failures.append(Failure(type: .question, message: "칸 \(question.choices.map(\.title))"))
+            }
+            if let search = question.choices.first(where: { $0.closeFood?.kind == .directSearch }) {
+                model.select(search)
+                if let request = model.directSearchRequest,
+                   let food = try await FoodCatalogService().food(id: "D405-228000000-0001") {   // 삼계탕
+                    picked = food.recordedName
+                    model.finishDirectSearch(request, picked: food)
+                    try await waitLong { if case .analyzing = model.phase { return false } else { return true } }
+                } else {
+                    failures.append(Failure(type: .question, message: "직접 검색 요청 또는 삼계탕 자료 없음"))
+                }
             } else {
-                failures.append(Failure(type: .question, message: "목록에 없어요 선택지 없음"))
+                failures.append(Failure(type: .question, message: "직접 검색 칸 없음"))
             }
         } else {
             failures.append(Failure(type: .question, message: "질문 없이 기록됨(자동 기록)"))
@@ -273,18 +310,104 @@ struct SearchImprovementLogTests {
             if Set(entry.reasons) != [.similarQuestion, .userChangedChoice] {
                 failures.append(Failure(type: .error, message: "경우 \(entry.reasons.map(\.rawValue)) (기대 b,d)"))
             }
-            if entry.action != .rejected { failures.append(Failure(type: .error, message: "행동 \(entry.action.rawValue) (기대 거절)")) }
+            if entry.action != .directSearch { failures.append(Failure(type: .error, message: "행동 \(entry.action.rawValue) (기대 직접 검색)")) }
             if entry.suggestedName?.contains("닭백숙") != true { failures.append(Failure(type: .error, message: "제안 \(entry.suggestedName ?? "-")")) }
+            if entry.selectedName != picked { failures.append(Failure(type: .error, message: "선택 \(entry.selectedName ?? "-")")) }
         } else {
             failures.append(Failure(type: .error, message: "기록 없음"))
         }
         if model.items.contains(where: { $0.food.source.contains("닭백숙 영양값 기준") }) {
-            failures.append(Failure(type: .error, message: "거절했는데 닭백숙 값으로 기록됨"))
+            failures.append(Failure(type: .error, message: "삼계탕을 골랐는데 닭백숙 값으로 기록됨"))
         }
-        report(suite: "검색 개선 기록", id: "SL12", input: "옻닭해장국(대체 질문에서 목록에 없어요)",
-               expected: "비슷한 음식 질문(닭백숙 첫 선택지) → 거절 흐름, 경우 b,d, 행동 거절",
+        report(suite: "검색 개선 기록", id: "SL12", input: "옻닭해장국(대체 칸 화면에서 직접 검색 → 삼계탕)",
+               expected: "가까운 음식 고르기(닭백숙 추천, 직접 검색) → 직접 검색, 경우 b,d, 행동 직접 검색, 선택 삼계탕",
                actual: "\(shown) / \(entry?.summary ?? "기록 없음") / 기록 \(model.items.map { "\($0.food.name) \($0.displayedCalories)kcal" })",
                failures: failures)
         log.clear()
+    }
+
+    @Test("추천 없는 화면(DB 후보 없음)에서 종류 기준 추정 → a, 종류 기준 추정")
+    func categoryWithoutRecommendation() async throws {
+        let category = Self.food("CATEGORY-1-g", "밥류 자료 가운데 값", kcalPer100: 159)
+        let question = Self.closeFoodQuestion([
+            Self.tile("category-1", category, input: "규동", kind: .categoryEstimate(categoryID: 1)),
+            Self.searchTile(input: "규동")])
+        let log = Self.temporaryLog()
+        _ = try await run("규동", analyzer: ScriptedAnalyzer { .question(question) }, log: log, select: 0)
+        check("SL13", "추천 없는 가까운 음식 고르기에서 종류 기준 추정", log.entries(), reasons: [.notFound], action: .categoryEstimate)
+        log.clear()
+    }
+
+    @Test("직접 검색: 고르면 직접 검색·d와 고른 음식, 고르지 않으면 응답 없음")
+    func directSearch() async throws {
+        let suggested = Self.food("D101-0001", "불고기덮밥", kcalPer100: 150)
+        let question = Self.closeFoodQuestion([
+            Self.tile("first", suggested, input: "규동", badge: CloseFoodTile.aiRecommendedBadge),
+            Self.searchTile(input: "규동")])
+        // 고른 음식으로 분석을 이어 간다(가짜 분석기: 고른 음식 1인분으로 기록)
+        final class PickAnalyzer: MealEntryAnalyzing {
+            let question: MealEntryQuestion
+            init(_ question: MealEntryQuestion) { self.question = question }
+            func analyze(_ text: String) async throws -> MealEntryAnalysis { .question(question) }
+            func resolve(_ choice: MealEntryChoice) async throws -> MealEntryAnalysis {
+                guard let selection = choice.selection else { throw MealEntryError.invalidResult }
+                return .ready(choice.items + [MealEntryItem(food: selection.food, servingCount: 1)])
+            }
+        }
+        let picked = Self.food("D101-0002", "소고기덮밥", kcalPer100: 160)
+        let log = Self.temporaryLog()
+        let model = MealEntryViewModel(mealType: .lunch, analyzer: PickAnalyzer(question), analysisTimeout: .seconds(30), searchLog: log)
+        model.updateText("규동")
+        model.submit()
+        try await wait { if case .analyzing = model.phase { return false } else { return true } }
+        var failures: [Failure] = []
+        guard case .question(let shown) = model.phase, let search = shown.choices.last else {
+            report(suite: "검색 개선 기록", id: "SL14", input: "규동", expected: "질문", actual: "\(model.phase)",
+                   failures: [Failure(type: .question, message: "질문 아님")])
+            return
+        }
+        model.select(search)
+        guard let request = model.directSearchRequest else {
+            report(suite: "검색 개선 기록", id: "SL14", input: "규동", expected: "검색 열기 요청", actual: "요청 없음",
+                   failures: [Failure(type: .question, message: "직접 검색 요청 없음")])
+            return
+        }
+        if request.query != "규동" { failures.append(Failure(type: .error, message: "검색어 \(request.query)")) }
+        model.finishDirectSearch(request, picked: picked)
+        try await wait { if case .analyzing = model.phase { return false } else { return true } }
+        try await waitForEntries(log, count: 1)
+        let entry = log.entries().first
+        if entry?.action != .directSearch || Set(entry?.reasons ?? []) != [.similarQuestion, .userChangedChoice] {
+            failures.append(Failure(type: .error, message: "기록 \(entry?.summary ?? "없음")"))
+        }
+        if entry?.selectedName != "소고기덮밥" || entry?.selectedKcal != 160 {
+            failures.append(Failure(type: .error, message: "고른 음식 \(entry?.selectedName ?? "-") \(entry?.selectedKcal ?? -1)"))
+        }
+        if model.items.map(\.food.name) != ["소고기덮밥"] { failures.append(Failure(type: .error, message: "기록 \(model.items.map(\.food.name))")) }
+        report(suite: "검색 개선 기록", id: "SL14", input: "규동(가까운 음식 고르기 → 직접 검색에서 소고기덮밥)",
+               expected: "경우 b,d, 행동 직접 검색, 선택 소고기덮밥 160kcal", actual: entry?.summary ?? "기록 없음", failures: failures)
+        log.clear()
+
+        // 고르지 않고 돌아오면 선택 화면이 그대로고, 화면을 떠나면 응답 없음으로 남는다.
+        let noPickLog = Self.temporaryLog()
+        let second = MealEntryViewModel(mealType: .lunch, analyzer: PickAnalyzer(question), analysisTimeout: .seconds(30), searchLog: noPickLog)
+        second.updateText("규동")
+        second.submit()
+        try await wait { if case .analyzing = second.phase { return false } else { return true } }
+        var noPickFailures: [Failure] = []
+        if case .question(let again) = second.phase, let searchAgain = again.choices.last {
+            second.select(searchAgain)
+            if let request = second.directSearchRequest { second.finishDirectSearch(request, picked: nil) }
+            if case .question = second.phase {} else { noPickFailures.append(Failure(type: .question, message: "선택 화면으로 돌아오지 않음: \(second.phase)")) }
+            if second.directSearchRequest != nil { noPickFailures.append(Failure(type: .error, message: "검색 요청이 남음")) }
+        }
+        second.flushPendingSearchLog()
+        let noPick = noPickLog.entries().first
+        if noPickLog.entries().count != 1 || noPick?.action != .noResponse {
+            noPickFailures.append(Failure(type: .error, message: "기록 \(noPickLog.entries().map(\.summary))"))
+        }
+        report(suite: "검색 개선 기록", id: "SL15", input: "규동(직접 검색에서 고르지 않고 돌아옴)",
+               expected: "선택 화면 유지, 떠나면 경우 b, 행동 응답 없음", actual: noPick?.summary ?? "기록 없음", failures: noPickFailures)
+        noPickLog.clear()
     }
 }

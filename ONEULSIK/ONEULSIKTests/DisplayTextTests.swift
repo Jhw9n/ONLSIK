@@ -61,12 +61,13 @@ struct DisplayTextTests {
     func decodedDisplayText() {
         let texts = FoodReferenceCatalog.entries.compactMap(\.displayText) + FoodModifierCatalog.entries.map(\.displayText)
             + FoodModifierCatalog.entries.compactMap(\.rawDisplayText) + [VolumeAsWeight.rule?.displayText].compactMap { $0 }
-            + [AIMealEntryService.estimateChoiceTitle, AIMealEntryService.estimateChoiceSubtitle]
+            + [CloseFoodTile.questionTitle, CloseFoodTile.directSearchTitle, CloseFoodTile.pickAmountText, CloseFoodTile.servingBasisText]
+            + CategoryEstimateCatalog.entries.flatMap { [$0.title, $0.basisText] }
         let failures = texts.flatMap { text in
             Self.forbiddenParts(in: text).map { Failure(type: .displayText, message: "‘\(text)’에 ‘\($0)’") }
         }
         let missing = texts.isEmpty ? [Failure(type: .displayText, message: "읽은 화면 문구가 없음")] : []
-        report(suite: "화면 문구", id: "T02", input: "FoodReferenceCatalog, FoodModifierCatalog, VolumeAsWeight, 비슷한 음식 질문 추정 선택지",
+        report(suite: "화면 문구", id: "T02", input: "FoodReferenceCatalog, FoodModifierCatalog, VolumeAsWeight, 가까운 음식 고르기 칸·종류 기준 추정 문구",
                expected: "날짜·결정·내부 용어 없음", actual: "문구 \(texts.count)개", failures: failures + missing)
     }
 
@@ -203,6 +204,13 @@ struct StoredSourceTests {
                 }
                 guard item.nutritionBasis == .similarFood else { continue }
                 similar += 1
+                // 종류 기준 추정(#63 4b)은 DB 자료가 아니라 분류 가운데 값이라 "{출처} · {분류} 자료 가운데 값 기준" 형식을 본다.
+                if let estimate = CategoryEstimateCatalog.estimate(for: item.food) {
+                    if !item.food.source.hasSuffix(" · \(estimate.basisText)") {
+                        failures.append(Failure(type: .displayText, message: "\(label): ‘\(item.food.source)’ (기대 끝 ‘\(estimate.basisText)’)"))
+                    }
+                    continue
+                }
                 guard let food = try? await FoodCatalogService().food(id: item.food.id) else {
                     failures.append(Failure(type: .displayText, message: "\(label): 영양값 자료 \(item.food.id)를 찾지 못함"))
                     continue
@@ -225,7 +233,7 @@ struct StoredSourceTests {
         }
         let drinks = sources.filter { ["M01", "M05", "M06"].contains(String($0.0.prefix(3))) }.map(\.1)
         report(suite: "저장 출처", id: "R01", input: "식사 케이스 \(RegressionCases.shared.meals.count)개 + 참고값·포장제품",
-               expected: "저장 출처에 날짜·결정·대표값:·내부 용어와 ‘유사 음식’ 없음, 다른 이름 자료는 ‘출처 · DB 이름 영양값 기준’ 형식",
+               expected: "저장 출처에 날짜·결정·대표값:·내부 용어와 ‘유사 음식’ 없음, 다른 이름 자료는 ‘출처 · DB 이름 영양값 기준’, 종류 기준 추정은 ‘출처 · 분류 자료 가운데 값 기준’ 형식",
                actual: "출처 \(sources.count)개 검사(다른 이름 자료 \(similar)개). 예: \(drinks.first ?? "-")", failures: failures)
     }
 

@@ -103,6 +103,8 @@ struct MealCase: Decodable, CustomTestStringConvertible {
         var rawFoods: [String]? = nil
         /// 실패시킬 모델 단계(foods, searchTerms, assess, portion, estimate). 그 단계에서 generationFailed를 던진다(#41, 작업 G)
         var fail: [String]? = nil
+        /// DB 후보 없음에서 모델이 고를 종류(CategoryEstimates.json 표시 이름, #63 4b). 없으면 0(모름)
+        var category: String? = nil
     }
     struct AmountRange: Decodable { let units: [String]; let min: Double; let max: Double }
     struct Expect: Decodable {
