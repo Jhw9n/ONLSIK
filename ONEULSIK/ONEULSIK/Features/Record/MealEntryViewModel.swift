@@ -30,6 +30,15 @@ final class MealEntryViewModel {
     private(set) var recentMealsFailed = false
     private(set) var isSaving = false
     var saveError: String?
+    /// 가까운 음식 고르기의 "직접 검색하기"를 눌렀을 때 화면이 검색을 고르기 모드로 연다(#63 4b).
+    private(set) var directSearchRequest: DirectSearchRequest?
+
+    struct DirectSearchRequest: Identifiable {
+        let id = UUID()
+        let choice: MealEntryChoice
+        /// 검색어(입력한 음식 이름)
+        var query: String { choice.closeFood?.searchInput?.name ?? "" }
+    }
 
     @ObservationIgnored private let analyzer: any MealEntryAnalyzing
     @ObservationIgnored private var analysisTask: Task<Void, Never>?
@@ -245,8 +254,27 @@ final class MealEntryViewModel {
     func select(_ choice: MealEntryChoice) {
         guard case .question(let question) = phase,
               let currentChoice = question.choices.first(where: { $0.id == choice.id }) else { return }
+        if currentChoice.closeFood?.kind == .directSearch {
+            // 검색에서 고른 뒤에 기록한다(finishDirectSearch). 고르지 않고 돌아오면 이 질문이 그대로 남는다.
+            directSearchRequest = DirectSearchRequest(choice: currentChoice)
+            return
+        }
         recordSelection(currentChoice, in: question)
         beginAnalysis(choice: currentChoice)
+    }
+
+    /// 직접 검색(고르기 모드)에서 돌아왔을 때(#63 4b). 고른 음식은 저장하지 않고, 입력한 양과 다른 줄을 그대로 둔 채
+    /// MealFoodSelection(input:food:)로 분석을 이어 간다. 고르지 않고 나오면 선택 화면으로 돌아온다.
+    func finishDirectSearch(_ request: DirectSearchRequest, picked food: FoodCatalogItem?) {
+        guard directSearchRequest?.id == request.id else { return }
+        directSearchRequest = nil
+        guard let food, let input = request.choice.closeFood?.searchInput,
+              case .question(let question) = phase, question.choices.contains(where: { $0.id == request.choice.id }) else { return }
+        // 직접 고른 음식이라 제품이어도 제품 확인 질문을 다시 내지 않는다.
+        let choice = MealEntryChoice(id: "direct-search-\(food.id)", title: food.recordedName, items: request.choice.items,
+            selection: MealFoodSelection(input: input, food: food, isProductConfirmed: true), remainingFoods: request.choice.remainingFoods)
+        recordSelection(choice, in: question, directSearch: true)
+        beginAnalysis(choice: choice)
     }
 
     func answer(_ details: String) {
@@ -375,30 +403,43 @@ final class MealEntryViewModel {
     private func recordQuestion(_ question: MealEntryQuestion, inputText: String) {
         flushPendingSearchLog()
         var reasons: [SearchImprovementEntry.Reason] = []
-        if question.title.contains("비슷한 음식") { reasons.append(.similarQuestion) }
+        if question.isCloseFoodQuestion {
+            // 가까운 음식 고르기(#63 4b): 추천이 있으면 b, DB 후보가 없어 추천 없이 나오면 a
+            reasons.append(question.choices.first?.closeFood?.badge != nil ? .similarQuestion : .notFound)
+        }
         if question.title.contains("열량이 높게") { reasons.append(.calorieCheck) }
         let first = question.choices.first.map(Self.describe)
         pendingSearchLog = SearchImprovementEntry(
             date: .now, inputText: inputText,
-            foodName: question.choices.first?.selection?.input.name ?? question.clarification?.continuationInput?.name
+            foodName: question.choices.first?.selection?.input.name ?? question.choices.first?.closeFood?.searchInput?.name
+                ?? question.clarification?.continuationInput?.name
                 ?? Self.largeItems(question.choices.first)?.map(\.food.name).joined(separator: ", ") ?? inputText,
             reasons: reasons, suggestedName: first?.name, suggestedKcal: first?.kcal, suggestedKcalBasis: first?.basis,
             action: .noResponse)
         pendingIsKindQuestion = KindQuestionCatalog.entries.contains { $0.title == question.title }
     }
 
-    /// 질문에서 고를 때: 첫 선택지면 수락, "목록에 없어요"(영양 추정)면 거절, 그 밖은 다른 항목(d).
-    private func recordSelection(_ choice: MealEntryChoice, in question: MealEntryQuestion) {
+    /// 질문에서 고를 때: 첫 선택지면 수락, 그 밖은 다른 항목(d).
+    /// 가까운 음식 고르기(#63 4b): 추천 칸 → 수락, 다른 음식 칸 → 다른 항목+d, 종류 기준 추정 → 종류 기준 추정(추천이 있었으면 d),
+    /// 직접 검색에서 고름 → 직접 검색+d(검색에서 고른 음식 이름·kcal).
+    private func recordSelection(_ choice: MealEntryChoice, in question: MealEntryQuestion, directSearch: Bool = false) {
         guard var entry = pendingSearchLog else { return }
         pendingSearchLog = nil
         let index = question.choices.firstIndex { $0.id == choice.id } ?? 0
-        if index == 0 {
+        let hasRecommendation = question.choices.first?.closeFood?.badge != nil
+        if directSearch {
+            entry.action = .directSearch
+            entry.reasons.append(.userChangedChoice)
+        } else if case .categoryEstimate = choice.closeFood?.kind {
+            entry.action = .categoryEstimate
+            if hasRecommendation { entry.reasons.append(.userChangedChoice) }
+        } else if index == 0 {
             entry.action = .accepted
         } else if pendingIsKindQuestion {
             // 종류 질문(#59)은 제안이 아니라 고르는 질문이라 둘째 선택지를 골라도 d가 아니다(#61).
             entry.action = .otherItem
         } else {
-            entry.action = choice.estimateInput != nil ? .rejected : .otherItem
+            entry.action = .otherItem
             entry.reasons.append(.userChangedChoice)
         }
         let selected = Self.describe(choice)
@@ -475,7 +516,7 @@ final class MealEntryViewModel {
 
     /// 열량 확인 선택지처럼 선택이 없는 선택지가 다루는 큰 항목들(1,000kcal 넘는 항목)
     private static func largeItems(_ choice: MealEntryChoice?) -> [MealEntryItem]? {
-        guard let choice, choice.selection == nil, choice.estimateInput == nil else { return nil }
+        guard let choice, choice.selection == nil, choice.closeFood == nil else { return nil }
         let large = choice.items.filter { $0.nutrition.calories > AIMealEntryService.lineCalorieConfirmationLimit }
         return large.isEmpty ? nil : large
     }
@@ -483,11 +524,19 @@ final class MealEntryViewModel {
     /// 선택지가 가리키는 음식의 이름·kcal·kcal 기준(#61). 선택지의 items는 같은 문장에서 앞서 기록한 다른 음식이라
     /// 먼저 선택(DB 자료, 기준량당 kcal)을 보고, 열량 확인 선택지면 큰 항목(기록 분량 kcal)을 본다.
     static func describe(_ choice: MealEntryChoice) -> (name: String, kcal: Double?, basis: String?) {
-        if let food = choice.selection?.food {
+        if let tile = choice.closeFood {
+            // 가까운 음식 칸(#63 4b): 칸에 보인 kcal(기록 분량) 또는 1인분 기준. 종류 기준 추정은 칸 제목(예: 밥류 기준 추정)
+            if tile.kind == .directSearch { return (choice.title, nil, nil) }
+            if let item = tile.preparedItem { return (choice.title, item.nutrition.calories, recordedBasis(item)) }
+        }
+        if let food = choice.selection?.food, !CategoryEstimateCatalog.isCategoryFood(food) {
             let amount = food.baseAmount.formatted(.number.precision(.fractionLength(0...1)))
             return (food.recordedName, food.nutrition.calories, "\(amount)\(food.amountUnit)당")
         }
-        if choice.estimateInput != nil { return ("AI 영양 추정(\(choice.title))", nil, nil) }
+        if let food = choice.selection?.food {
+            let amount = food.baseAmount.formatted(.number.precision(.fractionLength(0...1)))
+            return (choice.title, food.nutrition.calories, "\(amount)\(food.amountUnit)당")
+        }
         if let large = largeItems(choice) {
             let names = large.map(\.food.name).joined(separator: ", ")
             let amounts = large.map(\.amountDescription).joined(separator: ", ")

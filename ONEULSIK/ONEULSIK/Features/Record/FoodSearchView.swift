@@ -7,6 +7,9 @@ struct FoodSearchView: View {
     let mealRecordStore: MealRecordStore
     let onSaved: () -> Void
     var availabilityMessage: String? = nil
+    /// 고르기 모드(#63 4b, 가까운 음식 고르기의 직접 검색): 검색어를 미리 채우고, 고른 음식을 저장하지 않고 돌려준다.
+    var initialQuery: String = ""
+    var onPick: ((FoodCatalogItem) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appRouter) private var router
@@ -16,6 +19,7 @@ struct FoodSearchView: View {
     @State private var isSearching = true
     @State private var searchFailed = false
     @State private var showsAllProducts = false
+    @State private var appliedInitialQuery = false
     @FocusState private var isSearchFocused: Bool
 
     private let catalog = FoodCatalogService()
@@ -93,6 +97,11 @@ struct FoodSearchView: View {
         }
         .background(Color.gray01)
         .preferredColorScheme(.light)
+        .onAppear {
+            guard !appliedInitialQuery else { return }
+            appliedInitialQuery = true
+            if !initialQuery.isEmpty { query = initialQuery }
+        }
         .task(id: query) {
             await updateSearchResults()
         }
@@ -178,7 +187,11 @@ struct FoodSearchView: View {
             .fixedSize()
 
             Button {
-                openQuantitySelection(food)
+                if let onPick {
+                    onPick(food)
+                } else {
+                    openQuantitySelection(food)
+                }
             } label: {
                 // 초록 원 24×24, 누르는 영역 44×48 전체(#51: 전에는 원 안쪽만 눌림)
                 Image(systemName: "plus")
@@ -190,7 +203,7 @@ struct FoodSearchView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(food.name) 추가")
+            .accessibilityLabel(onPick == nil ? "\(food.name) 추가" : "\(food.name) 고르기")
         }
         .foregroundStyle(Color.black01)
         .padding(.vertical, 12)

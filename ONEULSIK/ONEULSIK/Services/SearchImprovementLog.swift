@@ -7,9 +7,9 @@ import Foundation
 nonisolated struct SearchImprovementEntry: Codable, Equatable, Identifiable, Sendable {
     /// 남긴 이유(여러 개일 수 있다)
     enum Reason: String, Codable, CaseIterable, Sendable {
-        /// a. 영양정보를 찾지 못함(오류 또는 AI 영양 추정으로 기록)
+        /// a. 영양정보를 찾지 못함(오류, AI 영양 추정으로 기록, 또는 추천 없는 가까운 음식 고르기 #63 4b)
         case notFound = "a"
-        /// b. "비슷한 음식 기준으로 기록할까요?"를 보여 줌
+        /// b. 추천이 있는 "가까운 음식을 골라 주세요"를 보여 줌(#63 4b 전에는 "비슷한 음식 기준으로 기록할까요?")
         case similarQuestion = "b"
         /// c. 입력한 음식 이름과 자동으로 고른 항목 이름이 정규화 뒤에도 다름
         case nameMismatch = "c"
@@ -21,7 +21,7 @@ nonisolated struct SearchImprovementEntry: Codable, Equatable, Identifiable, Sen
         var label: String {
             switch self {
             case .notFound: "a 영양정보 못 찾음"
-            case .similarQuestion: "b 비슷한 음식 질문"
+            case .similarQuestion: "b 가까운 음식 질문"
             case .nameMismatch: "c 이름 다름"
             case .userChangedChoice: "d 제안 거절·다른 항목"
             case .calorieCheck: "e 열량 확인"
@@ -38,6 +38,10 @@ nonisolated struct SearchImprovementEntry: Codable, Equatable, Identifiable, Sen
         case automatic = "자동 기록"
         case failed = "기록 못 함"
         case noResponse = "응답 없음"
+        /// 가까운 음식 고르기에서 종류 기준 추정을 고름(#63 4b)
+        case categoryEstimate = "종류 기준 추정"
+        /// 가까운 음식 고르기에서 직접 검색해 고름(#63 4b)
+        case directSearch = "직접 검색"
     }
 
     var id = UUID()

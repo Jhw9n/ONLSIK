@@ -47,6 +47,25 @@ private enum MealEntryPreviewData {
         )
     }
 
+    /// 가까운 음식 고르기(#63 4b) 예시. 음식 이름은 이 파일의 기존 예시만 쓰고, 종류 기준 추정은 CategoryEstimates.json에서 읽는다.
+    static var closeFoodQuestion: MealEntryQuestion {
+        let gimbap = gimbapAndRamen[0], ramen = gimbapAndRamen[1]
+        func tile(_ item: MealEntryItem, badge: String?) -> MealEntryChoice {
+            MealEntryChoice(id: item.food.id, title: item.food.name, items: [], closeFood: CloseFoodTile(kind: .food, badge: badge,
+                calorieText: AIMealEntryService.tileCalories(item.nutrition.calories), unitText: item.amountDescription, preparedItem: item))
+        }
+        var choices = [tile(gimbap, badge: CloseFoodTile.aiRecommendedBadge), tile(ramen, badge: nil)]
+        if let category = CategoryEstimateCatalog.entries.first {
+            choices.append(MealEntryChoice(id: "category", title: category.title, items: [],
+                closeFood: CloseFoodTile(kind: .categoryEstimate(categoryID: category.id), calorieText: CloseFoodTile.pickAmountText, needsAmount: true)))
+        }
+        choices.append(MealEntryChoice(id: "search", title: CloseFoodTile.directSearchTitle, items: [],
+            closeFood: CloseFoodTile(kind: .directSearch)))
+        return MealEntryQuestion(title: CloseFoodTile.questionTitle,
+            explanation: "‘\(gimbap.food.name)’\(AIMealEntryService.topicParticle(gimbap.food.name)) 음식 DB에 정확한 자료가 없어요. 고른 음식 기준으로 계산해요",
+            choices: choices)
+    }
+
     static var recents: [RecentMealEntry] {
         [
             RecentMealEntry(items: gimbapAndRamen),
@@ -80,6 +99,10 @@ private enum MealEntryPreviewData {
 
 #Preview("식사 입력 · 추가 선택") {
     MealEntryView(previewModel: MealEntryPreviewData.model(text: "스파게티", phase: .question(MealEntryPreviewData.sauceQuestion)))
+}
+
+#Preview("식사 입력 · 가까운 음식 고르기") {
+    MealEntryView(previewModel: MealEntryPreviewData.model(text: "김밥", phase: .question(MealEntryPreviewData.closeFoodQuestion)))
 }
 
 #Preview("식사 입력 · 확인") {
