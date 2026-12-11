@@ -97,9 +97,13 @@ struct CloseFoodQuestionTests {
         if !question.explanation.contains("옻닭해장국") {
             failures.append(Failure(type: .displayText, message: "안내 ‘\(question.explanation)’"))
         }
+        // #69: 나눠 적기 안내는 [직접 검색하기]만 남는 화면에만 붙는다. 경로 a는 기존 문구(참고표 안내) 그대로.
+        if question.explanation.contains("나눠 적어") || question.explanation.contains("직접 검색해서") {
+            failures.append(Failure(type: .displayText, message: "경로 a 안내가 바뀜 ‘\(question.explanation)’"))
+        }
         let (kcal, kcalFailures) = try await Self.kcalFailures(service, question)
         report(suite: "가까운 음식 고르기", id: "CF02", input: "옻닭해장국",
-               expected: "닭백숙[추천] 약 482kcal 1인분 / 직접 검색하기, 칸 kcal = 기록값",
+               expected: "닭백숙[추천] 약 482kcal 1인분 / 직접 검색하기, 칸 kcal = 기록값, 안내에 나눠 적기 없음",
                actual: Self.describe(question) + " | " + kcal, failures: failures + kcalFailures)
     }
 
@@ -187,6 +191,13 @@ struct CloseFoodQuestionTests {
         if question.choices.contains(where: { $0.closeFood?.badge != nil }) {
             failures.append(Failure(type: .question, message: "DB 후보가 없는데 추천 표시"))
         }
+        // #69: 직접 검색만 남으면 나눠 적기 안내, 종류 기준 추정 칸이 있으면 기존 문구 그대로.
+        let expectedExplanation = expected == [CloseFoodTile.directSearchTitle]
+            ? "‘텐동’은 음식 DB에 정확한 자료가 없어요. 직접 검색해서 가까운 음식을 골라 주세요. 여러 음식이 함께 나온 메뉴라면 입력 칸에 한 줄씩 나눠 적어 주세요."
+            : "‘텐동’은 음식 DB에 정확한 자료가 없어요. 고른 음식 기준으로 계산해요"
+        if question.explanation != expectedExplanation {
+            failures.append(Failure(type: .displayText, message: "안내 ‘\(question.explanation)’ (기대 ‘\(expectedExplanation)’)"))
+        }
         let (kcal, kcalFailures) = try await Self.kcalFailures(service, question)
         // 종류 기준 추정 1인분 = 밥류 g 자료의 1인분 열량 가운데 값
         if let category = question.choices.first(where: Self.isCategory), let entry = CategoryEstimateCatalog.entries.first(where: { $0.name == "밥류" }),
@@ -196,8 +207,8 @@ struct CloseFoodQuestionTests {
                 failures.append(Failure(type: .calories, message: "종류 칸 \(category.closeFood?.calorieText ?? "-") (기대 \(AIMealEntryService.tileCalories(expectedKcal)))"))
             }
         }
-        report(suite: "가까운 음식 고르기", id: id, input: "텐동 1인분 (\(json))", expected: expected.joined(separator: " / "),
-               actual: Self.describe(question) + (kcal.isEmpty ? "" : " | " + kcal), failures: failures + kcalFailures)
+        report(suite: "가까운 음식 고르기", id: id, input: "텐동 1인분 (\(json))", expected: expected.joined(separator: " / ") + " | 안내 ‘\(expectedExplanation)’",
+               actual: Self.describe(question) + (kcal.isEmpty ? "" : " | " + kcal) + " | 안내 ‘\(question.explanation)’", failures: failures + kcalFailures)
     }
 
     @Test("직접 검색에서 고른 음식: 입력 양과 다른 줄을 그대로 둔다")
