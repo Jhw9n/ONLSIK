@@ -17,6 +17,7 @@ Git 이슈·브랜치·커밋·PR 규칙은 `Docs/GitWorkflow.md`를 따른다.
 | 음식 DB 1인분 중량 점검(L04) | `ONEULSIKTests/DishServingTests.swift`(보고만 함: 대표 분량표·참고표와 20% 넘게 다른 음식, 1인분 상한으로 안 쓰는 값) |
 | 음식 DB 1인분 중량 데이터 | `ONEULSIK/Resource/Data/DishServings.json`(생성: `Scripts/build_dish_servings.py <식약처 음식 DB xlsx>`, `--check`로 다시 만든 결과와 같은지 확인) |
 | 종류 기준 추정 데이터(#63 4b) | `ONEULSIK/Resource/Data/CategoryEstimates.json`(생성: `Scripts/build_category_estimates.py <식약처 음식 DB xlsx>`, `--check`로 확인. 식품대분류별 브랜드 없는 '음식' g 자료의 100g당 가운데 값과 1인분 값(100g당 × 1인분 무게)의 가운데 값, mL 자료는 넣지 않음, 음료·장류·양념·젓갈·장아찌 제외. 분류별 종류 분류 예시 `examples`와 0 예시 `unknownExamples`도 이 스크립트가 넣음, #65) |
+| 한 끼 메뉴 끝말 묶음 추정(#71 4d) | `ONEULSIK/Resource/Data/MealSuffixEstimates.json`(생성: `Scripts/build_meal_suffix_estimates.py apply`, `check`로 확인, `report`로 뺀 끝말 확인. 대상 끝말·최소 제품 수(30)·끝말 앞 최소 글자 수(2)는 JSON settings) |
 | 업체 제품 이름 끝말 가운데 값 참고표(#65 4c) | `FoodReferences.json`의 리조또·핫바·컵밥 항목(생성: `Scripts/build_suffix_product_references.py apply`, `check`로 확인, `report`로 묶음·뺀 제품 확인. `validate_food_references.py`가 다시 계산해 검사. `build_dish_order_aliases.py`는 이 항목의 가운데 값을 다시 계산하지 않음) |
 | 검색 정확도 평가 세트(#53) | `ONEULSIK/Resource/Evaluation/EvaluationSet.json`(앱 번들에 넣어 Debug 실기기 평가에서도 읽음) |
 | 평가 실행(시뮬레이터, 가짜 해석기) | `Scripts/run_eval.sh` → `TestReports/YYYY-MM-DD_HHMM_eval.md`(회귀 테스트 합계와 따로, 기대와 달라도 실패로 치지 않음) |
