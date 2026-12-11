@@ -162,6 +162,15 @@ def main():
     print(f"Validated {piece_count} piece weights; portion units: {', '.join(sorted(portion_units))}")
     with sqlite3.connect(f"file:{folder / 'FoodCatalog.sqlite'}?mode=ro", uri=True) as database:
         print(f"Validated {validate_kind_questions(folder, database)} kind questions")
+    # 정식·백반 나누기(MealSetSplits.json, #73 4e): 함께 넣는 밥 이름이 참고표 이름·별칭으로 바로 연결되고, 단위가 앱 단위여야 한다.
+    splits = json.loads((folder / "MealSetSplits.json").read_text())
+    rice = splits["rice"]
+    if (normalized(rice["name"]) not in aliases or rice["unit"] not in portion_units
+            or not isinstance(rice["quantity"], (int, float)) or not 0.1 <= rice["quantity"] <= 10
+            or not splits["targets"] or any(not normalized(target) for target in splits["targets"])
+            or "{input}" not in splits["noteFormat"]):
+        raise ValueError(f"Invalid MealSetSplits.json: {rice}")
+    print(f"Validated meal set splits: {', '.join(splits['targets'])} → {rice['name']}({aliases[normalized(rice['name'])]}) {rice['quantity']}{rice['unit']}")
 
 
 if __name__ == "__main__":

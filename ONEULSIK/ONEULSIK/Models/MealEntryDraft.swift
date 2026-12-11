@@ -40,6 +40,8 @@ struct MealEntryItem: Identifiable {
     var portionNote: String?
     /// 업체 제품 값으로 기록했을 때 어느 제품 기준인지(ProductBasisText, #61 D4). 기록에는 저장하지 않는다.
     var productNote: String?
+    /// 정식·백반을 나눠 넣은 밥 항목의 안내(MealSetSplits.json noteFormat, #73 4e). 기록에는 저장하지 않는다.
+    var setMealNote: String?
 
     init(id: UUID = UUID(), food: FoodCatalogItem, servingCount: Double, portionBasis: MealPortionBasis = .recorded, nutritionBasis: MealNutritionBasis = .database) {
         self.id = id
@@ -64,15 +66,15 @@ struct MealEntryItem: Identifiable {
     }
     var basisDescription: String? {
         // 무게(g·mL)로 적은 카드는 분량 안내 없이 제품 기준만 보여준다(#61).
-        if usesWeight { return productNote }
-        guard food.baseAmount > 0 else { return productNote }
+        if usesWeight { return [productNote, setMealNote].compactMap { $0 }.joined(separator: " · ").nilIfEmpty }
+        guard food.baseAmount > 0 else { return [productNote, setMealNote].compactMap { $0 }.joined(separator: " · ").nilIfEmpty }
         let amount = MealAmountDisplay.amountText(food.baseAmount * count, unit: food.amountUnit, style: amountDisplayStyle).map { "약 \($0)" }
         let reference = portionBasis == .representative && !food.referencePortionUnit.isEmpty
             && food.referencePortionUnit != food.servingUnit ? "대표 분량 1\(food.referencePortionUnit) 기준" : nil
         // 기본값 안내는 처음 가정한 수량 그대로일 때만 보여준다(± 버튼으로 바꾸면 숨김).
         let note = abs(scale - 1) < 0.000_001 ? quantityNote : nil
         // 분량 안내 다음, 기본값 안내 앞에 "영양값은 ○○ 제품 기준"을 둔다(분량 문장과 영양값 문장을 나눠 자연스럽게 이어지게).
-        let parts = [amount, reference, portionNote, portionBasis.label, volumeNote, productNote, note].compactMap { $0 }
+        let parts = [amount, reference, portionNote, portionBasis.label, volumeNote, productNote, note, setMealNote].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
@@ -280,4 +282,8 @@ enum MealEntryError: LocalizedError {
             "식사를 분석하지 못했어요. 음식과 먹은 양을 간단히 적고 다시 시도해주세요."
         }
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
