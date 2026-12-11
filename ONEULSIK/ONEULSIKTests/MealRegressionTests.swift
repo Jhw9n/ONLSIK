@@ -256,6 +256,12 @@ struct MealEntryOutcomeTests {
                 if let range = check.kcal, !range.contains(kcal) {
                     failures.append(Failure(type: .calories, message: "\(label) \(kcal.short)kcal (기대 \(range))"))
                 }
+                if let text = check.basisTextContains, item.basisDescription?.contains(text) != true {
+                    failures.append(Failure(type: .displayText, message: "\(label) 카드 안내 ‘\(item.basisDescription ?? "")’에 ‘\(text)’ 없음"))
+                }
+                if let text = check.basisTextExcludes, item.basisDescription?.contains(text) == true {
+                    failures.append(Failure(type: .displayText, message: "\(label) 카드 안내 ‘\(item.basisDescription ?? "")’에 ‘\(text)’ 포함"))
+                }
             }
         }
         if let item = items.first {

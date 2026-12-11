@@ -13,6 +13,8 @@ struct MealFoodInput: Codable {
     var omittedUnit = false
     /// 수량을 적지 않음(예: "순두부찌개"). 대표 분량이 있으면 1단위로 가정하고, 없으면 수량을 묻는다.
     var omittedQuantity = false
+    /// 정식·백반을 나눠 넣은 밥 항목이면 원래 입력 이름(예: "고등어구이 정식"). 밥 카드에 안내를 붙인다(#73 4e).
+    var setMealSource: String? = nil
 
     /// 단위만 바꾼 입력(수량·단위를 적지 않은 입력의 단위를 정할 때)
     func withUnit(_ unit: String) -> MealFoodInput {
@@ -223,8 +225,16 @@ final class AIMealEntryService: MealEntryAnalyzing {
         // 정식·세트는 구성을 글로 적어 달라고 묻지 않고(선택지 0개 질문 없음, #41) 이름 하나의 음식으로 처리한다.
         // 구성은 임의로 추가하지 않는다. DB에 없으면 모델 영양 추정으로 기록된다.
         if let name = MealInputGrounding.setMenuName(in: text) {
-            let input = MealFoodInput(name: name, sourceText: text, quantity: 1, unit: "인분", brand: "")
-            return try await resolve([input], items: [])
+            // 정식·백반(MealSetSplits.json)은 [앞부분 음식, 밥]으로 나눈다(#73 4e). 줄 전체가 그 이름(과 양)뿐이면 양을 살려
+            // 입력 하나로 넘기고(resolve에서 나뉨), 다른 음식과 함께 적은 줄은 아래 일반 흐름(모델 추출)으로 보낸다.
+            if MealSetSplitCatalog.front(of: name) != nil {
+                if let single = Self.setMealInput(name: name, in: text) {
+                    return try await resolve([single], items: [])
+                }
+            } else {
+                let input = MealFoodInput(name: name, sourceText: text, quantity: 1, unit: "인분", brand: "")
+                return try await resolve([input], items: [])
+            }
         }
         // 쉼표로 나뉜 한 줄은 모델에 보내기 전에 앱이 나눠 각각 처리한다(2026-11-23, #39). 실기기에서
         // "와인 한잔, 김치찌게 1인분"을 모델이 김치찌개 하나로만 돌려줘 와인이 빠졌다. 이름만 쉼표로 늘어놓은 줄은
@@ -240,6 +250,17 @@ final class AIMealEntryService: MealEntryAnalyzing {
             return try await resolve(inputs, items: [])
         }
         return try await resolve(try await foodInputs(in: text), items: [])
+    }
+
+    /// 줄 전체가 정식 이름 하나(와 양)뿐일 때의 입력(#73 4e). 양을 적으면 그 양, 없으면 수량 없음(앞부분은 기존 규칙대로 1인분 가정).
+    static func setMealInput(name: String, in text: String) -> MealFoodInput? {
+        let key = FoodReferenceCatalog.normalized(name)
+        if let single = MealInputGrounding.singleFoodWithAmount(in: text), FoodReferenceCatalog.normalized(single.name) == key {
+            return single
+        }
+        let whole = wholeTextFood(text)
+        guard FoodReferenceCatalog.normalized(whole.name) == key else { return nil }
+        return MealFoodInput(name: whole.name, sourceText: text, quantity: 1, unit: "인분", brand: "", omittedUnit: true, omittedQuantity: true)
     }
 
     /// 입력 전체가 참고표(FoodReferences.json)·술 표(DrinkReferences.json)의 이름·별칭 하나와 정확히 같으면 그 음식(양 없음).
@@ -704,6 +725,63 @@ final class AIMealEntryService: MealEntryAnalyzing {
         return input.withUnit("인분")
     }
 
+    /// 정식·백반 나누기(#73 4e, MealSetSplits.json): 이름이 대상 끝말로 끝나고 앞부분이 있으면 [앞부분, 밥]. 수량은 두 항목에 같게
+    /// (앞부분은 입력 수량·단위 그대로, 밥은 1공기 × 수량. 수량이 없거나 g·mL이면 밥 1공기). 나누지 않는 경우: 업체 제품을 찾는 입력
+    /// (prefersProducts), 이름 전체가 참고표나 같은 이름 '음식' 자료에 정확히 있음, 앞부분이 빔, 같은 이름 업체 제품이 있는데 앞부분이
+    /// 일반 음식으로 바로 정해지지 않음. 앞부분이 밥류로 기록되면 밥은 resolve에서 뺀다.
+    private func expandingSetMeals(_ inputs: [MealFoodInput]) async throws -> [MealFoodInput] {
+        guard let rice = MealSetSplitCatalog.rice else { return inputs }
+        var result: [MealFoodInput] = []
+        for input in inputs {
+            guard input.setMealSource == nil, let front = MealSetSplitCatalog.front(of: input.name), !prefersProducts(input) else {
+                result.append(input)
+                continue
+            }
+            let whole = try await wholeNameMatches(input.name)
+            // 이름 전체가 참고표나 같은 이름 '음식' 자료에 있으면 나누지 않는다.
+            // 같은 이름 업체 제품(편의점 정식)이 있으면, 앞부분이 참고표나 같은 이름 '음식' 자료로 바로 정해질 때만 나누고 아니면 제품 경로 그대로(2차).
+            // 앞부분을 모델로 먼저 풀어 보고 되돌리면 모델 호출이 두 번 들어가므로, 모델 없이 정해지는지만 본다.
+            if whole.dish {
+                result.append(input)
+                continue
+            }
+            if whole.product, try await !isDeterminedDish(front) {
+                MealDebugLog.log("정식 나누지 않음: 같은 이름 업체 제품이 있고 앞부분 '\(front)'이 일반 음식으로 바로 정해지지 않음 → \(input.name)")
+                result.append(input)
+                continue
+            }
+            MealDebugLog.log("정식 나누기: \(input.name) → \(front) + \(rice.name)")
+            let frontInput = MealFoodInput(name: front, sourceText: input.sourceText, quantity: input.quantity, unit: input.unit,
+                brand: input.brand, details: input.details, isSideDish: input.isSideDish, hasConfirmedPortion: input.hasConfirmedPortion,
+                omittedUnit: input.omittedUnit, omittedQuantity: input.omittedQuantity)
+            let multiplier = input.omittedQuantity || ["g", "mL"].contains(input.unit) ? 1 : input.quantity
+            var riceInput = MealFoodInput(name: rice.name, sourceText: input.sourceText, quantity: rice.quantity * multiplier,
+                unit: rice.unit, brand: "")
+            riceInput.setMealSource = input.name
+            result += [frontInput, riceInput]
+        }
+        return result
+    }
+
+    /// 이름 전체가 참고표나 같은 이름 '음식' 자료(업체 없음)에 정확히 있는지(dish), 같은 이름 업체 제품이 있는지(product)
+    private func wholeNameMatches(_ name: String) async throws -> (dish: Bool, product: Bool) {
+        if FoodReferenceCatalog.entry(for: name) != nil { return (true, false) }
+        let key = normalized(name)
+        let same = try await catalog.search(query: name).filter { FoodCatalogQuality.isUsable($0) && normalized($0.name) == key }
+        return (same.contains { $0.brand.isEmpty && $0.category == "음식" }, same.contains { !$0.brand.isEmpty })
+    }
+
+    /// 앞부분이 모델 없이 일반 음식으로 바로 정해지는지: 참고표(업체 제품을 가리키는 항목 제외)·조리 참고값이나 같은 이름 '음식' 자료
+    private func isDeterminedDish(_ name: String) async throws -> Bool {
+        let canonical = MealFoodNames.canonical(name)
+        if let reference = FoodReferenceCatalog.entry(for: canonical) { return !reference.allowsBranded }
+        if PreparedFoodReference.entry(for: canonical, brand: "", details: "") != nil { return true }
+        let key = normalized(canonical)
+        return try await catalog.search(query: canonical).contains {
+            $0.brand.isEmpty && $0.category == "음식" && FoodCatalogQuality.isUsable($0) && normalized($0.name) == key
+        }
+    }
+
     private func prefersProducts(_ input: MealFoodInput) -> Bool {
         if !input.brand.isEmpty || ["봉", "팩"].contains(input.unit) { return true }
         if PackagedFoodCatalog.candidates(name: input.name, brand: input.brand)
@@ -974,8 +1052,25 @@ final class AIMealEntryService: MealEntryAnalyzing {
 
     private func resolve(_ inputs: [MealFoodInput], items: [MealEntryItem]) async throws -> MealEntryAnalysis {
         var items = items
+        let inputs = try await expandingSetMeals(inputs)
         for (index, given) in inputs.enumerated() {
             try Task.checkCancellation()
+            // 정식·백반에서 나눠 넣은 밥(#73 4e): 기존 경로로 계산한 뒤 카드에 "밥을 따로 기록했어요. 반찬은 포함하지 않았어요." 안내.
+            // 혼자 계산해 바로 기록되지 않으면(질문 등) 안내 없이 아래 기존 흐름 그대로.
+            if let source = given.setMealSource {
+                // 앞부분이 이미 밥이 든 음식(밥류)으로 기록됐으면 밥을 붙이지 않는다(2차). 앞부분은 바로 앞 항목이다.
+                if let front = items.last, MealSetSplitCatalog.isRiceDish(front.food) {
+                    MealDebugLog.log("정식 나누기: 앞부분 '\(front.food.name)'이 밥류라 밥을 붙이지 않음 → \(source)")
+                    continue
+                }
+                var plain = given
+                plain.setMealSource = nil
+                if case .ready(let riceItems) = try await resolve([plain], items: []), riceItems.count == 1, var rice = riceItems.first {
+                    rice.setMealNote = MealSetSplitCatalog.note(input: source)
+                    items.append(rice)
+                    continue
+                }
+            }
             let original = Self.servingUnitInput(given)
             let curryWithoutRice = original.sourceText.range(of: #"밥\s*(?:없이|빼고|제외)|소스만"#, options: .regularExpression) != nil
                 || inputs.contains { MealFoodNames.canonical($0.name) == "쌀밥" }
@@ -1289,6 +1384,16 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 // 오류 대신 끝말 묶음 칸을 보여 준다(#71 4d). 묶음은 업체명을 뺀 음식 이름으로 고른다. 그 밖의 업체명 입력은 그대로 오류.
                 if let estimate = MealSuffixEstimateCatalog.entry(forName: input.name) {
                     return try await suffixEstimateQuestion(input, estimate: estimate, reason: "업체 제품 없음", items: items, remaining: remaining)
+                }
+                // 정식·백반(#73 4e 2차): 업체 제품을 못 찾으면 업체명을 빼고 나누기를 적용한다(4d 도시락과 같은 규칙, 기록 이름·카드에 업체명 없음).
+                if !input.brand.isEmpty, MealSetSplitCatalog.front(of: input.name) != nil {
+                    let plain = MealFoodInput(name: input.name, sourceText: input.sourceText, quantity: input.quantity, unit: input.unit,
+                        brand: "", details: input.details, isSideDish: input.isSideDish, hasConfirmedPortion: input.hasConfirmedPortion,
+                        omittedUnit: input.omittedUnit, omittedQuantity: input.omittedQuantity)
+                    if !self.prefersProducts(plain) {
+                        MealDebugLog.log("업체 제품 없음 → 업체명 빼고 정식 나누기: \(input.brand) \(input.name)")
+                        return try await resolve([plain] + remaining, items: items)
+                    }
                 }
                 throw MealEntryError.foodNotFound(input.name)
             }
