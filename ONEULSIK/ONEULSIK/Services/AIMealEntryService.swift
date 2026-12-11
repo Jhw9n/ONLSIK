@@ -1333,7 +1333,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
     /// 음식 칸 순서: [추천, 다음 후보, 셋째 후보]. 추천이 없으면(경로 d) [종류 기준 추정].
     /// 칸을 채우려고 모델 호출·후보 검색을 더 하지 않는다. 그 경로에서 이미 구한 후보(others)만 쓴다.
     private func closeFoodQuestion(_ input: MealFoodInput, recommended: FoodCatalogItem?, badge: String, others: [FoodCatalogItem],
-                                   category: CategoryEstimate?, explanation: String?,
+                                   category: CategoryEstimate?, explanation: String?, suffixEstimate: MealSuffixEstimate? = nil,
                                    items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
         var seen = Set<String>()
         var foods = [FoodCatalogItem]()
@@ -1346,7 +1346,10 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 items: items, remaining: remaining))
         }
         // 종류 기준 추정은 DB 후보가 없을 때(경로 d)만 둔다. 추천 음식이 있는 화면(경로 a·b·c)은 [추천, 다음 후보, 셋째 후보].
-        if recommended == nil, let category, let choice = try await categoryChoice(category, input: input, items: items, remaining: remaining) {
+        if recommended == nil, let suffixEstimate, let choice = suffixChoice(suffixEstimate, input: input, items: items, remaining: remaining) {
+            // 끝말 묶음 추정(#71): 경로 d이고 입력이 한 끼 메뉴 끝말(예: 도시락)로 끝날 때. 종류 칸은 두지 않는다.
+            choices.append(choice)
+        } else if recommended == nil, let category, let choice = try await categoryChoice(category, input: input, items: items, remaining: remaining) {
             choices.append(choice)
         } else if recommended != nil, let third = rest.first {
             choices.append(try await closeFoodChoice(third, input: input, badge: nil, items: items, remaining: remaining))
@@ -1354,6 +1357,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
         // 경로 d에서 종류가 0이거나 분류에 실패해 [직접 검색하기]만 남으면 한 끼 메뉴(도시락·정식 등)일 수 있어 나눠 적기도 안내한다(#69).
         // 4b 전 foodNotFound 오류의 나눠 적기 안내(showsSplitHint)를 이 화면에서 대신한다.
         let searchOnly = recommended == nil && choices.isEmpty
+        let suffixOnly = recommended == nil && choices.count == 1 && choices.first?.closeFood?.kind.isSuffixEstimate == true
         choices.append(MealEntryChoice(id: "direct-search", title: CloseFoodTile.directSearchTitle, items: items,
             remainingFoods: remaining, closeFood: CloseFoodTile(kind: .directSearch, searchInput: input)))
         MealDebugLog.log("가까운 음식 고르기: \(input.name) → " + choices.map {
@@ -1362,6 +1366,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
         return .question(MealEntryQuestion(
             title: CloseFoodTile.questionTitle,
             explanation: explanation ?? (searchOnly ? Self.searchOnlyExplanation(input.name)
+                : suffixOnly ? Self.suffixEstimateExplanation(input.name)
                 : "‘\(input.name)’\(Self.topicParticle(input.name)) 음식 DB에 정확한 자료가 없어요. 고른 음식 기준으로 계산해요"),
             choices: choices))
     }
@@ -1370,6 +1375,24 @@ final class AIMealEntryService: MealEntryAnalyzing {
     static func searchOnlyExplanation(_ name: String) -> String {
         "‘\(name)’\(topicParticle(name)) 음식 DB에 정확한 자료가 없어요. 직접 검색해서 가까운 음식을 골라 주세요. "
             + "여러 음식이 함께 나온 메뉴라면 입력 칸에 한 줄씩 나눠 적어 주세요."
+    }
+
+    /// 끝말 묶음 추정 칸이 있는 가까운 음식 고르기 화면의 설명(#71): 대략 계산·직접 검색과 한 끼 메뉴 나눠 적기 안내.
+    static func suffixEstimateExplanation(_ name: String) -> String {
+        "‘\(name)’\(topicParticle(name)) 음식 DB에 정확한 자료가 없어요. 비슷한 제품 가운데 값으로 대략 계산하거나 직접 검색해 주세요. "
+            + "여러 음식이 함께 나온 메뉴라면 입력 칸에 한 줄씩 나눠 적어 주세요."
+    }
+
+    /// 끝말 묶음 추정 칸(#71): 1개 = 묶음 포장 무게 가운데 값(수량을 적으면 그 배수, g이면 그 무게). 고르면 이 항목을 그대로 기록한다.
+    private func suffixChoice(_ estimate: MealSuffixEstimate, input: MealFoodInput,
+                              items: [MealEntryItem], remaining: [MealFoodInput]) -> MealEntryChoice? {
+        guard let item = estimate.item(for: input) else { return nil }
+        var tile = CloseFoodTile(kind: .suffixEstimate(suffix: estimate.suffix))
+        tile.calorieText = Self.tileCalories(item.nutrition.calories)
+        tile.unitText = item.amountDescription
+        tile.preparedItem = item
+        return MealEntryChoice(id: "suffix-\(estimate.suffix)", title: estimate.title, items: items,
+            remainingFoods: remaining, closeFood: tile)
     }
 
     /// 칸에 쓰는 음식 후보: 브랜드 없는 일반 자료(가공식품 제외). 제품은 기존 제품 질문 흐름 그대로다.
@@ -1460,6 +1483,12 @@ final class AIMealEntryService: MealEntryAnalyzing {
 
     /// DB 후보 없음(#63 4b, 경로 d): 모델이 종류 번호만 고른다. 0이거나 분류에 실패하면 직접 검색만 나온다.
     private func noCandidateQuestion(_ input: MealFoodInput, items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
+        // 한 끼 메뉴 끝말(예: 도시락)로 끝나는 입력은 종류 분류를 부르지 않고 가장 길게 맞는 끝말 묶음 칸을 둔다(#71 4d).
+        if let estimate = MealSuffixEstimateCatalog.entry(forName: input.name) {
+            MealDebugLog.log("DB 후보 없음 → 가까운 음식 고르기(경로 d): \(input.name), 끝말 묶음 \(estimate.suffix)")
+            return try await closeFoodQuestion(input, recommended: nil, badge: CloseFoodTile.recommendedBadge, others: [],
+                category: nil, explanation: nil, suffixEstimate: estimate, items: items, remaining: remaining)
+        }
         let categories = CategoryEstimateCatalog.entries
         var number = 0
         do {

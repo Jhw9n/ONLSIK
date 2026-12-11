@@ -430,7 +430,8 @@ final class MealEntryViewModel {
         if directSearch {
             entry.action = .directSearch
             entry.reasons.append(.userChangedChoice)
-        } else if case .categoryEstimate = choice.closeFood?.kind {
+        } else if choice.closeFood?.isEstimate == true {
+            // 종류 기준 추정과 끝말 묶음 추정(#71)은 같은 행동(대략 추정을 고름)으로 남긴다.
             entry.action = .categoryEstimate
             if hasRecommendation { entry.reasons.append(.userChangedChoice) }
         } else if index == 0 {

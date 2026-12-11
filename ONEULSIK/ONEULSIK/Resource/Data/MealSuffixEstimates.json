@@ -1,0 +1,162 @@
+{
+  "source": {
+    "title": "식품의약품안전처 식품영양성분 DB, 가공식품",
+    "version": "2026-08-28"
+  },
+  "settings": {
+    "targets": [
+      "도시락"
+    ],
+    "minimumProducts": 30,
+    "minimumPrefixLength": 2
+  },
+  "displayFormat": "{suffix} 기준 추정",
+  "basisFormat": "이름이 '{suffix}'{particle} 끝나는 제품 {count}개 가운데 값으로 추정",
+  "basisNote": "한 끼 메뉴 끝말(settings.targets)로 이름이 끝나는 업체 제품(g, 포장 무게 있음, 원료 제품 제외)을 끝부분별로 묶은 100g당 가운데 값(열량 순 가운데 제품, 짝수면 가운데 두 제품 평균)과 포장 무게 가운데 값(1개). DB 후보가 없는 입력(경로 d)이 끝말로 끝나면 가장 길게 맞는 묶음을 칸으로 보여 주고, 고를 때만 기록한다(2026-12-11, #71). 생성: Scripts/build_meal_suffix_estimates.py",
+  "groups": [
+    {
+      "suffix": "도시락",
+      "target": "도시락",
+      "count": 1066,
+      "per100g": {
+        "calories": 165,
+        "carbohydrateGrams": 24.545,
+        "proteinGrams": 8.335,
+        "fatGrams": 3.785
+      },
+      "pieceAmount": 415,
+      "pieceCalories": 684.8,
+      "packCalories": {
+        "q1": 571.5,
+        "median": 689.2,
+        "q3": 805.1
+      }
+    },
+    {
+      "suffix": "고기도시락",
+      "target": "도시락",
+      "count": 80,
+      "per100g": {
+        "calories": 171,
+        "carbohydrateGrams": 24.635,
+        "proteinGrams": 6.5,
+        "fatGrams": 5.1
+      },
+      "pieceAmount": 419,
+      "pieceCalories": 716.5,
+      "packCalories": {
+        "q1": 609.3,
+        "median": 708.2,
+        "q3": 873.6
+      }
+    },
+    {
+      "suffix": "불고기도시락",
+      "target": "도시락",
+      "count": 76,
+      "per100g": {
+        "calories": 171,
+        "carbohydrateGrams": 24.635,
+        "proteinGrams": 6.5,
+        "fatGrams": 5.1
+      },
+      "pieceAmount": 423,
+      "pieceCalories": 723.3,
+      "packCalories": {
+        "q1": 613.9,
+        "median": 715.6,
+        "q3": 873.6
+      }
+    },
+    {
+      "suffix": "볶음도시락",
+      "target": "도시락",
+      "count": 57,
+      "per100g": {
+        "calories": 131,
+        "carbohydrateGrams": 21.79,
+        "proteinGrams": 6.07,
+        "fatGrams": 2.5
+      },
+      "pieceAmount": 610,
+      "pieceCalories": 799.1,
+      "packCalories": {
+        "q1": 570.6,
+        "median": 672,
+        "q3": 761.4
+      }
+    },
+    {
+      "suffix": "치킨도시락",
+      "target": "도시락",
+      "count": 55,
+      "per100g": {
+        "calories": 181,
+        "carbohydrateGrams": 19.49,
+        "proteinGrams": 5.64,
+        "fatGrams": 8.97
+      },
+      "pieceAmount": 390,
+      "pieceCalories": 705.9,
+      "packCalories": {
+        "q1": 635.4,
+        "median": 752.2,
+        "q3": 771.9
+      }
+    },
+    {
+      "suffix": "돈가스도시락",
+      "target": "도시락",
+      "count": 46,
+      "per100g": {
+        "calories": 173,
+        "carbohydrateGrams": 22.44,
+        "proteinGrams": 4.71,
+        "fatGrams": 7.2
+      },
+      "pieceAmount": 431.5,
+      "pieceCalories": 746.5,
+      "packCalories": {
+        "q1": 721.8,
+        "median": 778.9,
+        "q3": 909.5
+      }
+    },
+    {
+      "suffix": "제육도시락",
+      "target": "도시락",
+      "count": 36,
+      "per100g": {
+        "calories": 159.5,
+        "carbohydrateGrams": 22.92,
+        "proteinGrams": 6.5,
+        "fatGrams": 4.61
+      },
+      "pieceAmount": 406.5,
+      "pieceCalories": 648.4,
+      "packCalories": {
+        "q1": 563.4,
+        "median": 684,
+        "q3": 827.7
+      }
+    },
+    {
+      "suffix": "구이도시락",
+      "target": "도시락",
+      "count": 32,
+      "per100g": {
+        "calories": 173,
+        "carbohydrateGrams": 22.92,
+        "proteinGrams": 7.52,
+        "fatGrams": 5.735
+      },
+      "pieceAmount": 397,
+      "pieceCalories": 686.8,
+      "packCalories": {
+        "q1": 534.3,
+        "median": 650.1,
+        "q3": 715.4
+      }
+    }
+  ]
+}
