@@ -200,6 +200,8 @@ enum MealEvaluationRunner {
         guard item.nutritionBasis == .similarFood else { return path }
         // 가까운 음식 고르기(#63 4b)의 종류 기준 추정은 분류 가운데 값이다.
         if CategoryEstimateCatalog.isCategoryFood(item.food) { return "종류 기준 추정" }
+        // 끝말 묶음 추정(#71 4d): 이름이 한 끼 메뉴 끝말로 끝나는 제품 묶음의 가운데 값
+        if MealSuffixEstimateCatalog.isSuffixFood(item.food) { return "끝말 묶음 추정" }
         return path == "참고표" ? "참고표(다른 이름 자료)" : "가까운 음식 고르기"
     }
 

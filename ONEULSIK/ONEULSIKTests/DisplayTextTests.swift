@@ -211,6 +211,16 @@ struct StoredSourceTests {
                     }
                     continue
                 }
+                // 끝말 묶음 추정(#71 4d)도 DB 자료가 아니라 묶음 가운데 값이라 "{출처} · 이름이 '{끝말}'(으)로 끝나는 제품 N개 가운데 값으로 추정" 형식을 본다.
+                if MealSuffixEstimateCatalog.isSuffixFood(item.food) {
+                    let estimate = MealSuffixEstimateCatalog.entries.first { "\(MealSuffixEstimateCatalog.idPrefix)\($0.suffix)" == item.food.id }
+                    if let estimate, !item.food.source.hasSuffix(" · \(estimate.basisText)") || item.productNote != estimate.basisText {
+                        failures.append(Failure(type: .displayText, message: "\(label): ‘\(item.food.source)’ (기대 끝 ‘\(estimate.basisText)’)"))
+                    } else if estimate == nil {
+                        failures.append(Failure(type: .displayText, message: "\(label): 끝말 묶음 \(item.food.id)를 찾지 못함"))
+                    }
+                    continue
+                }
                 guard let food = try? await FoodCatalogService().food(id: item.food.id) else {
                     failures.append(Failure(type: .displayText, message: "\(label): 영양값 자료 \(item.food.id)를 찾지 못함"))
                     continue
@@ -233,7 +243,7 @@ struct StoredSourceTests {
         }
         let drinks = sources.filter { ["M01", "M05", "M06"].contains(String($0.0.prefix(3))) }.map(\.1)
         report(suite: "저장 출처", id: "R01", input: "식사 케이스 \(RegressionCases.shared.meals.count)개 + 참고값·포장제품",
-               expected: "저장 출처에 날짜·결정·대표값:·내부 용어와 ‘유사 음식’ 없음, 다른 이름 자료는 ‘출처 · DB 이름 영양값 기준’, 종류 기준 추정은 ‘출처 · 분류 자료 가운데 값 기준’ 형식",
+               expected: "저장 출처에 날짜·결정·대표값:·내부 용어와 ‘유사 음식’ 없음, 다른 이름 자료는 ‘출처 · DB 이름 영양값 기준’, 종류 기준 추정은 ‘출처 · 분류 자료 가운데 값 기준’, 끝말 묶음 추정은 ‘출처 · 이름이 끝말로 끝나는 제품 N개 가운데 값으로 추정’ 형식",
                actual: "출처 \(sources.count)개 검사(다른 이름 자료 \(similar)개). 예: \(drinks.first ?? "-")", failures: failures)
     }
 

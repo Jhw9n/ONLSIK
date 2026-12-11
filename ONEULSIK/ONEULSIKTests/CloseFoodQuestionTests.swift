@@ -259,4 +259,54 @@ struct CloseFoodQuestionTests {
         let deadline = clock.now + .seconds(120)
         while !condition(), clock.now < deadline { try await Task.sleep(for: .milliseconds(50)) }
     }
+
+    @Test("경로 d 끝말 묶음(#71): 도시락으로 끝나는 입력 → [가장 길게 맞는 끝말 기준 추정, 직접 검색], 종류 분류 없음", arguments: [
+        // 종류를 밥류로 답하게 해도 종류 칸이 나오지 않아야 한다(끝말 묶음이면 종류 분류를 부르지 않음).
+        ("CF09", "새치 고기고기 도시락", #"{"food":"새치 고기고기 도시락","category":"밥류"}"#, "고기도시락"),
+        ("CF10", "새치 도시락", #"{"food":"새치 도시락"}"#, "도시락"),
+    ])
+    func pathDSuffix(_ id: String, _ input: String, _ json: String, _ suffix: String) async throws {
+        let service = try Self.service(json)
+        guard case .question(let question) = try await service.analyze(input) else {
+            report(suite: "가까운 음식 고르기", id: id, input: input, expected: "질문", actual: "바로 기록",
+                   failures: [Failure(type: .question, message: "질문 없이 기록")])
+            return
+        }
+        var failures = Self.commonFailures(question)
+        guard let estimate = MealSuffixEstimateCatalog.entries.first(where: { $0.suffix == suffix }) else {
+            report(suite: "가까운 음식 고르기", id: id, input: input, expected: "\(suffix) 묶음", actual: "MealSuffixEstimates.json에 묶음 없음",
+                   failures: [Failure(type: .question, message: "묶음 없음")])
+            return
+        }
+        let expectedTitles = ["\(suffix) 기준 추정", CloseFoodTile.directSearchTitle]
+        if question.choices.map(\.title) != expectedTitles {
+            failures.append(Failure(type: .question, message: "칸 \(question.choices.map(\.title))"))
+        }
+        if question.choices.contains(where: Self.isCategory) || question.choices.contains(where: { $0.closeFood?.badge != nil }) {
+            failures.append(Failure(type: .question, message: "종류 칸이나 추천 표시가 있음"))
+        }
+        // 칸: 1개 = 포장 무게 가운데 값, kcal 줄 "약 N kcal" + "1개"
+        let pieceKcal = estimate.per100g.calories * estimate.pieceAmount / 100
+        let tile = question.choices.first?.closeFood
+        if tile?.kind != .suffixEstimate(suffix: suffix) || tile?.calorieText != AIMealEntryService.tileCalories(pieceKcal) || tile?.unitText != "1개" {
+            failures.append(Failure(type: .calories, message: "칸 \(tile?.calorieText ?? "-") \(tile?.unitText ?? "-") (기대 \(AIMealEntryService.tileCalories(pieceKcal)) 1개)"))
+        }
+        let particle = AIMealEntryService.topicParticle(input)
+        let expectedExplanation = "‘\(input)’\(particle) 음식 DB에 정확한 자료가 없어요. 비슷한 제품 가운데 값으로 대략 계산하거나 직접 검색해 주세요. "
+            + "여러 음식이 함께 나온 메뉴라면 입력 칸에 한 줄씩 나눠 적어 주세요."
+        if question.explanation != expectedExplanation {
+            failures.append(Failure(type: .displayText, message: "안내 ‘\(question.explanation)’"))
+        }
+        let (kcal, kcalFailures) = try await Self.kcalFailures(service, question)
+        // 카드 근거 문구와 저장 출처: "이름이 '{끝말}'(으)로 끝나는 제품 N개 가운데 값으로 추정"
+        let basis = "이름이 '\(suffix)'\(MealEntryItem.directionParticle(suffix)) 끝나는 제품 \(estimate.count)개 가운데 값으로 추정"
+        if let choice = question.choices.first, case .ready(let items) = try await service.resolve(choice), let item = items.last {
+            if item.productNote != basis || !item.food.source.hasSuffix(basis) {
+                failures.append(Failure(type: .displayText, message: "근거 ‘\(item.productNote ?? "-")’ 출처 ‘\(item.food.source)’"))
+            }
+        }
+        report(suite: "가까운 음식 고르기", id: id, input: "\(input) (\(json))",
+               expected: expectedTitles.joined(separator: " / ") + " | 칸 \(AIMealEntryService.tileCalories(pieceKcal)) 1개 | 근거 ‘\(basis)’ | 안내 ‘\(expectedExplanation)’",
+               actual: Self.describe(question) + (kcal.isEmpty ? "" : " | " + kcal) + " | 안내 ‘\(question.explanation)’", failures: failures + kcalFailures)
+    }
 }

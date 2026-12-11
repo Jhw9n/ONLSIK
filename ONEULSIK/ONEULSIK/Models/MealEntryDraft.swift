@@ -181,11 +181,22 @@ struct CloseFoodTile {
         case food
         /// 종류 기준 추정(CategoryEstimates.json 분류 가운데 값)
         case categoryEstimate(categoryID: Int)
+        /// 끝말 묶음 추정(MealSuffixEstimates.json, 예: 고기도시락 제품 가운데 값, #71). 검색 개선 기록은 종류 기준 추정과 같은 행동
+        case suffixEstimate(suffix: String)
+
+        var isSuffixEstimate: Bool { if case .suffixEstimate = self { true } else { false } }
         /// 직접 검색하기(검색 화면을 고르기 모드로 연다)
         case directSearch
     }
 
     let kind: Kind
+    /// 대략 추정 칸(종류 기준 추정, 끝말 묶음 추정)
+    var isEstimate: Bool {
+        switch kind {
+        case .categoryEstimate, .suffixEstimate: true
+        case .food, .directSearch: false
+        }
+    }
     /// "추천" 또는 "AI 추천"
     var badge: String? = nil
     /// "약 482kcal" 또는 "양을 골라 계산"
