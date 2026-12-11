@@ -309,4 +309,57 @@ struct CloseFoodQuestionTests {
                expected: expectedTitles.joined(separator: " / ") + " | 칸 \(AIMealEntryService.tileCalories(pieceKcal)) 1개 | 근거 ‘\(basis)’ | 안내 ‘\(expectedExplanation)’",
                actual: Self.describe(question) + (kcal.isEmpty ? "" : " | " + kcal) + " | 안내 ‘\(question.explanation)’", failures: failures + kcalFailures)
     }
+    @Test("경로 d 뒤쪽 이름(#75 4f): 앞에 업체명·꾸밈말이 붙은 이름 → [뒤쪽 이름 음식(추천), 직접 검색], 띄어쓰기와 상관없이 같음", arguments: [
+        // 종류를 구이류·면류로 답하게 해도 종류 칸이 나오지 않아야 한다(뒤쪽 이름을 종류 분류보다 먼저 본다).
+        ("CF11", "한솥 고등어구이", #"{"food":"한솥 고등어구이","category":"구이류"}"#, "고등어구이"),
+        ("CF12", "한솥고등어구이", #"{"food":"한솥고등어구이","category":"구이류"}"#, "고등어구이"),
+        ("CF13", "엽기떡볶이", #"{"food":"엽기떡볶이","category":"면·만두류"}"#, "떡볶이"),
+    ])
+    func pathDTrailingName(_ id: String, _ input: String, _ json: String, _ trailing: String) async throws {
+        let service = try Self.service(json)
+        guard case .question(let question) = try await service.analyze(input) else {
+            report(suite: "가까운 음식 고르기", id: id, input: input, expected: "질문", actual: "바로 기록",
+                   failures: [Failure(type: .question, message: "질문 없이 기록")])
+            return
+        }
+        var failures = Self.commonFailures(question)
+        // 추천 칸은 뒤쪽 이름의 참고표 자료(이름 전체 입력과 같은 자료)
+        var expectedFood: FoodCatalogItem?
+        if let reference = FoodReferenceCatalog.entry(for: trailing) { expectedFood = try await FoodCatalogService().food(id: reference.referenceID) }
+        let first = question.choices.first
+        if question.choices.count != 2 || first?.closeFood?.kind != .food || first?.closeFood?.badge != CloseFoodTile.recommendedBadge {
+            failures.append(Failure(type: .question, message: "칸 \(question.choices.map(\.title)) (기대 [\(trailing) 추천, 직접 검색])"))
+        }
+        if let expectedFood, first?.selection?.food.id != expectedFood.id {
+            failures.append(Failure(type: .name, message: "추천 자료 \(first?.selection?.food.id ?? "-") (기대 \(expectedFood.id))"))
+        }
+        if first?.selection?.isSimilar != true || first?.selection?.input.name != input {
+            failures.append(Failure(type: .name, message: "선택이 비슷한 음식(isSimilar)·입력 이름이 아님"))
+        }
+        let expectedExplanation = "‘\(input)’\(AIMealEntryService.topicParticle(input)) 음식 DB에 정확한 자료가 없어요. ‘\(trailing)’ 기준으로 계산할 수 있어요. 다르면 직접 검색해 주세요."
+        if question.explanation != expectedExplanation {
+            failures.append(Failure(type: .displayText, message: "안내 ‘\(question.explanation)’"))
+        }
+        let (kcal, kcalFailures) = try await Self.kcalFailures(service, question)
+        report(suite: "가까운 음식 고르기", id: id, input: "\(input) (\(json))",
+               expected: "\(trailing) [추천] / 직접 검색하기 | 안내 ‘\(expectedExplanation)’",
+               actual: Self.describe(question) + (kcal.isEmpty ? "" : " | " + kcal) + " | 안내 ‘\(question.explanation)’", failures: failures + kcalFailures)
+    }
+
+    @Test("뒤쪽 이름 후보(#75 4f): 가장 긴 것부터, 3글자 미만·앞부분이 더 긴 것·도시락·정식·백반 끝말은 빼고, 띄어쓰기와 상관없음")
+    func trailingNameCandidates() {
+        let spaced = MealTrailingNameRule.trailingNames(of: "한솥 고등어구이")
+        let joined = MealTrailingNameRule.trailingNames(of: "한솥고등어구이")
+        var failures: [Failure] = []
+        if spaced != joined || spaced != ["솥고등어구이", "고등어구이", "등어구이"] {
+            failures.append(Failure(type: .name, message: "\(spaced) / \(joined)"))
+        }
+        for name in ["와사비김밥", "할머니손맛가득한떡볶이", "새치도시락", "고등어정식"] where MealTrailingNameRule.trailingNames(of: name).contains(where: {
+            ["김밥", "떡볶이", "도시락", "정식"].contains($0) }) {
+            failures.append(Failure(type: .name, message: "\(name) → \(MealTrailingNameRule.trailingNames(of: name))"))
+        }
+        report(suite: "가까운 음식 고르기", id: "CF14", input: "한솥 고등어구이 / 한솥고등어구이 / 와사비김밥 / 할머니손맛가득한떡볶이 / 새치도시락 / 고등어정식",
+               expected: "솥고등어구이, 고등어구이, 등어구이(둘 다 같음); 김밥(2글자)·떡볶이(앞부분 더 김)·도시락·정식 없음",
+               actual: "\(spaced) / \(joined)", failures: failures)
+    }
 }

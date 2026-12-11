@@ -12,6 +12,15 @@ struct FoodCatalogService {
         return try await Self.database.search(query: query).filter(FoodCatalogQuality.isUsable)
     }
 
+    /// 정규화 이름 가운데 같은 이름 '음식' 자료(업체 없음, 쓸 수 있는 자료)가 있는 것(#75 4f). 이름 열(name_key) 정확 일치 한 번으로 본다.
+    func dishNameKeys(in keys: [String]) async throws -> Set<String>? {
+        guard !keys.isEmpty else { return [] }
+        let span = MealPerformance.begin("db.dishNames")
+        defer { span?.finish() }
+        let foods = try await Self.database.dishes(nameKeys: keys).filter(FoodCatalogQuality.isUsable)
+        return Set(foods.map { FoodReferenceCatalog.normalized($0.name) })
+    }
+
     func food(id: String) async throws -> FoodCatalogItem? {
         let span = MealPerformance.begin("db.lookup")
         defer { span?.finish() }
@@ -85,6 +94,13 @@ private actor FoodCatalogDatabase {
         let result = Array(foods.groupedByMajorityCategory(sameNameAs: query).prefix(resultLimit))
         cacheFoods(result, for: key)
         return result
+    }
+
+    func dishes(nameKeys: [String]) throws -> [FoodCatalogItem] {
+        try Task.checkCancellation()
+        let marks = Array(repeating: "?", count: nameKeys.count).joined(separator: ", ")
+        return try execute("SELECT \(columns) FROM foods WHERE brand = '' AND category = '음식' "
+            + "AND REPLACE(name_key, '돈까스', '돈가스') IN (\(marks))", parameters: nameKeys)
     }
 
     func food(id: String) throws -> FoodCatalogItem? {
