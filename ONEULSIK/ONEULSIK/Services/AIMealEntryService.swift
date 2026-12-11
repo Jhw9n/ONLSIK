@@ -169,10 +169,13 @@ extension MealFoodInterpreting {
 protocol MealFoodSearching {
     func search(query: String) async throws -> [FoodCatalogItem]
     func food(id: String) async throws -> FoodCatalogItem?
+    /// 정규화 이름 가운데 같은 이름 '음식' 자료(업체 없음)가 있는 것(#75 4f, 한 번에 확인). nil이면 확인할 수 없어 이름마다 검색한다.
+    func dishNameKeys(in keys: [String]) async throws -> Set<String>?
 }
 
 extension MealFoodSearching {
     func food(id: String) async throws -> FoodCatalogItem? { nil }
+    func dishNameKeys(in keys: [String]) async throws -> Set<String>? { nil }
 }
 
 extension FoodCatalogService: MealFoodSearching {}
@@ -1489,6 +1492,34 @@ final class AIMealEntryService: MealEntryAnalyzing {
             + "여러 음식이 함께 나온 메뉴라면 입력 칸에 한 줄씩 나눠 적어 주세요."
     }
 
+    /// 뒤쪽 이름 추천 화면의 설명(#75 4f)
+    static func trailingNameExplanation(_ name: String, trailing: String) -> String {
+        "‘\(name)’\(topicParticle(name)) 음식 DB에 정확한 자료가 없어요. ‘\(trailing)’ 기준으로 계산할 수 있어요. 다르면 직접 검색해 주세요."
+    }
+
+    /// 뒤쪽 이름 찾기(#75 4f, MealTrailingNameRule): 가장 긴 뒤쪽 이름부터, 참고표(별칭 포함) 항목이나 같은 이름 '음식' 자료가 있으면
+    /// 그 음식. 업체 제품만 있는 이름은 쓰지 않는다(참고표에 올라간 업체 제품 기준 항목은 참고표로 본다).
+    private func trailingNameFood(_ name: String) async throws -> (String, FoodCatalogItem)? {
+        let tails = MealTrailingNameRule.trailingNames(of: name)
+        guard !tails.isEmpty else { return nil }
+        // 같은 이름 '음식' 자료는 뒤쪽 이름 전부를 한 번에 확인하고(이름마다 검색하면 DB 검색이 늘어난다), 있는 이름만 검색해 자료를 가져온다.
+        let dishKeys = try await catalog.dishNameKeys(in: tails)
+        for tail in tails {
+            try Task.checkCancellation()
+            if let reference = FoodReferenceCatalog.entry(for: tail), let food = try await catalog.food(id: reference.referenceID),
+               reference.matches(food) {
+                let food = reference.applyingSameNameMedian(to: try await preferredReferenceFood(reference, food: food))
+                return (reference.name, food)
+            }
+            if dishKeys?.contains(tail) != false, let food = try await catalog.search(query: tail).first(where: {
+                $0.brand.isEmpty && $0.category == "음식" && FoodCatalogQuality.isUsable($0) && normalized($0.name) == tail
+            }) {
+                return (food.name, food)
+            }
+        }
+        return nil
+    }
+
     /// 끝말 묶음 추정 칸이 있는 가까운 음식 고르기 화면의 설명(#71): 대략 계산·직접 검색과 한 끼 메뉴 나눠 적기 안내.
     static func suffixEstimateExplanation(_ name: String) -> String {
         "‘\(name)’\(topicParticle(name)) 음식 DB에 정확한 자료가 없어요. 비슷한 제품 가운데 값으로 대략 계산하거나 직접 검색해 주세요. "
@@ -1603,6 +1634,13 @@ final class AIMealEntryService: MealEntryAnalyzing {
 
     /// DB 후보 없음(#63 4b, 경로 d): 모델이 종류 번호만 고른다. 0이거나 분류에 실패하면 직접 검색만 나온다.
     private func noCandidateQuestion(_ input: MealFoodInput, items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
+        // 뒤쪽 이름 찾기(#75 4f): 앞에 업체명·꾸밈말이 붙은 이름(예: 한솥 고등어구이)의 뒤쪽 이름이 참고표나 같은 이름 '음식' 자료로
+        // 바로 찾아지면 [그 음식(추천), 직접 검색하기]. 종류 분류·끝말 묶음보다 먼저 본다. 자동 기록하지 않는다.
+        if let (tail, food) = try await trailingNameFood(input.name) {
+            MealDebugLog.log("DB 후보 없음 → 뒤쪽 이름 '\(tail)' 추천(가까운 음식 고르기): \(input.name) → \(food.id) \(food.name)")
+            return try await closeFoodQuestion(input, recommended: food, badge: CloseFoodTile.recommendedBadge, others: [],
+                category: nil, explanation: Self.trailingNameExplanation(input.name, trailing: tail), items: items, remaining: remaining)
+        }
         // 한 끼 메뉴 끝말(예: 도시락)로 끝나는 입력은 종류 분류를 부르지 않고 가장 길게 맞는 끝말 묶음 칸을 둔다(#71 4d).
         if let estimate = MealSuffixEstimateCatalog.entry(forName: input.name) {
             return try await suffixEstimateQuestion(input, estimate: estimate, reason: "DB 후보 없음", items: items, remaining: remaining)
