@@ -1351,6 +1351,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
         } else if recommended != nil, let third = rest.first {
             choices.append(try await closeFoodChoice(third, input: input, badge: nil, items: items, remaining: remaining))
         }
+        // 경로 d에서 종류가 0이거나 분류에 실패해 [직접 검색하기]만 남으면 한 끼 메뉴(도시락·정식 등)일 수 있어 나눠 적기도 안내한다(#69).
+        // 4b 전 foodNotFound 오류의 나눠 적기 안내(showsSplitHint)를 이 화면에서 대신한다.
+        let searchOnly = recommended == nil && choices.isEmpty
         choices.append(MealEntryChoice(id: "direct-search", title: CloseFoodTile.directSearchTitle, items: items,
             remainingFoods: remaining, closeFood: CloseFoodTile(kind: .directSearch, searchInput: input)))
         MealDebugLog.log("가까운 음식 고르기: \(input.name) → " + choices.map {
@@ -1358,8 +1361,15 @@ final class AIMealEntryService: MealEntryAnalyzing {
         }.joined(separator: " / "))
         return .question(MealEntryQuestion(
             title: CloseFoodTile.questionTitle,
-            explanation: explanation ?? "‘\(input.name)’\(Self.topicParticle(input.name)) 음식 DB에 정확한 자료가 없어요. 고른 음식 기준으로 계산해요",
+            explanation: explanation ?? (searchOnly ? Self.searchOnlyExplanation(input.name)
+                : "‘\(input.name)’\(Self.topicParticle(input.name)) 음식 DB에 정확한 자료가 없어요. 고른 음식 기준으로 계산해요"),
             choices: choices))
+    }
+
+    /// [직접 검색하기]만 남은 가까운 음식 고르기 화면의 설명(#69): 직접 검색과 한 끼 메뉴 나눠 적기 안내.
+    static func searchOnlyExplanation(_ name: String) -> String {
+        "‘\(name)’\(topicParticle(name)) 음식 DB에 정확한 자료가 없어요. 직접 검색해서 가까운 음식을 골라 주세요. "
+            + "여러 음식이 함께 나온 메뉴라면 입력 칸에 한 줄씩 나눠 적어 주세요."
     }
 
     /// 칸에 쓰는 음식 후보: 브랜드 없는 일반 자료(가공식품 제외). 제품은 기존 제품 질문 흐름 그대로다.
