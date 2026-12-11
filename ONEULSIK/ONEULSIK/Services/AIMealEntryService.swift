@@ -1284,7 +1284,14 @@ final class AIMealEntryService: MealEntryAnalyzing {
             if !productMatches.isEmpty {
                 return try await productQuestion(productMatches, input: input, items: items, remaining: remaining)
             }
-            if prefersProducts { throw MealEntryError.foodNotFound(input.name) }
+            if prefersProducts {
+                // 업체명이 붙은 입력(예: 한솥 새치도시락)이 업체 제품을 못 찾아도 음식 이름이 한 끼 메뉴 끝말로 끝나면
+                // 오류 대신 끝말 묶음 칸을 보여 준다(#71 4d). 묶음은 업체명을 뺀 음식 이름으로 고른다. 그 밖의 업체명 입력은 그대로 오류.
+                if let estimate = MealSuffixEstimateCatalog.entry(forName: input.name) {
+                    return try await suffixEstimateQuestion(input, estimate: estimate, reason: "업체 제품 없음", items: items, remaining: remaining)
+                }
+                throw MealEntryError.foodNotFound(input.name)
+            }
             // 소스·조리법·재료를 글로 적어 달라는 질문(선택지 0개)은 내지 않는다(#41).
             if missingInformation != .none {
                 MealDebugLog.log("후보 선택에서 정보 부족(\(missingInformation)) → 질문 없이 가까운 음식 고르기: \(input.name)")
@@ -1481,13 +1488,19 @@ final class AIMealEntryService: MealEntryAnalyzing {
         return (last.value - 0xAC00) % 28 == 0 ? "는" : "은"
     }
 
+    /// 끝말 묶음 칸 화면(#71 4d): [{끝말} 기준 추정, 직접 검색하기]. 경로 d와, 업체 제품을 못 찾은 업체명 입력에서 쓴다.
+    private func suffixEstimateQuestion(_ input: MealFoodInput, estimate: MealSuffixEstimate, reason: String,
+                                        items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
+        MealDebugLog.log("\(reason) → 가까운 음식 고르기(끝말 묶음): \(input.name), 끝말 묶음 \(estimate.suffix)")
+        return try await closeFoodQuestion(input, recommended: nil, badge: CloseFoodTile.recommendedBadge, others: [],
+            category: nil, explanation: nil, suffixEstimate: estimate, items: items, remaining: remaining)
+    }
+
     /// DB 후보 없음(#63 4b, 경로 d): 모델이 종류 번호만 고른다. 0이거나 분류에 실패하면 직접 검색만 나온다.
     private func noCandidateQuestion(_ input: MealFoodInput, items: [MealEntryItem], remaining: [MealFoodInput]) async throws -> MealEntryAnalysis {
         // 한 끼 메뉴 끝말(예: 도시락)로 끝나는 입력은 종류 분류를 부르지 않고 가장 길게 맞는 끝말 묶음 칸을 둔다(#71 4d).
         if let estimate = MealSuffixEstimateCatalog.entry(forName: input.name) {
-            MealDebugLog.log("DB 후보 없음 → 가까운 음식 고르기(경로 d): \(input.name), 끝말 묶음 \(estimate.suffix)")
-            return try await closeFoodQuestion(input, recommended: nil, badge: CloseFoodTile.recommendedBadge, others: [],
-                category: nil, explanation: nil, suffixEstimate: estimate, items: items, remaining: remaining)
+            return try await suffixEstimateQuestion(input, estimate: estimate, reason: "DB 후보 없음", items: items, remaining: remaining)
         }
         let categories = CategoryEstimateCatalog.entries
         var number = 0
