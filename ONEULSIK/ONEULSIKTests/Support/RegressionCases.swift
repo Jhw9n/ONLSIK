@@ -160,6 +160,10 @@ struct MealCase: Decodable, CustomTestStringConvertible {
         var count: Double?
         var amount: AmountRange?
         var kcal: ValueRange?
+        /// 카드 안내 문구(basisDescription)에 이 글자가 들어가야 함(#73, 예: 정식에서 나눠 넣은 밥 안내). "-"이면 그 안내가 없어야 함
+        var basisTextContains: String?
+        /// 카드 안내 문구에 들어가면 안 되는 글자(#73)
+        var basisTextExcludes: String?
     }
     let id: String
     let input: String
