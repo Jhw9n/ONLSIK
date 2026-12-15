@@ -221,6 +221,16 @@ struct StoredSourceTests {
                     }
                     continue
                 }
+                // 참고표의 자료집 100g당 값(sameNameMedian.guideSource)을 쓴 기록(#79)은 DB 자료가 아니라 자료집이라
+                // guideSource에서 만든 "{기관} 「{자료집}」 {권(연도)} · {자료집 음식 이름} 영양값 기준" 형식을 본다.
+                let guides = FoodReferenceCatalog.entries.filter { $0.referenceID == item.food.id }
+                    .compactMap { $0.sameNameMedian?.guideSource.flatMap { GuideBasisText(guideSource: $0) } }
+                if item.food.source.contains("「") {
+                    if !guides.contains(where: { $0.source == item.food.source }) {
+                        failures.append(Failure(type: .displayText, message: "\(label): ‘\(item.food.source)’ (자료집 형식 아님)"))
+                    }
+                    continue
+                }
                 guard let food = try? await FoodCatalogService().food(id: item.food.id) else {
                     failures.append(Failure(type: .displayText, message: "\(label): 영양값 자료 \(item.food.id)를 찾지 못함"))
                     continue
@@ -243,7 +253,7 @@ struct StoredSourceTests {
         }
         let drinks = sources.filter { ["M01", "M05", "M06"].contains(String($0.0.prefix(3))) }.map(\.1)
         report(suite: "저장 출처", id: "R01", input: "식사 케이스 \(RegressionCases.shared.meals.count)개 + 참고값·포장제품",
-               expected: "저장 출처에 날짜·결정·대표값:·내부 용어와 ‘유사 음식’ 없음, 다른 이름 자료는 ‘출처 · DB 이름 영양값 기준’, 종류 기준 추정은 ‘출처 · 분류 자료 가운데 값 기준’, 끝말 묶음 추정은 ‘출처 · 이름이 끝말로 끝나는 제품 N개 가운데 값으로 추정’ 형식",
+               expected: "저장 출처에 날짜·결정·대표값:·내부 용어와 ‘유사 음식’ 없음, 다른 이름 자료는 ‘출처 · DB 이름 영양값 기준’(자료집 100g당 값은 ‘기관 「자료집」 권(연도) · 자료집 음식 이름 영양값 기준’), 종류 기준 추정은 ‘출처 · 분류 자료 가운데 값 기준’, 끝말 묶음 추정은 ‘출처 · 이름이 끝말로 끝나는 제품 N개 가운데 값으로 추정’ 형식",
                actual: "출처 \(sources.count)개 검사(다른 이름 자료 \(similar)개). 예: \(drinks.first ?? "-")", failures: failures)
     }
 
