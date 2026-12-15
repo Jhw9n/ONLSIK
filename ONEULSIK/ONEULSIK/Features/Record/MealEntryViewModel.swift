@@ -430,9 +430,12 @@ final class MealEntryViewModel {
         if directSearch {
             entry.action = .directSearch
             entry.reasons.append(.userChangedChoice)
-        } else if choice.closeFood?.isEstimate == true {
-            // 종류 기준 추정과 끝말 묶음 추정(#71)은 같은 행동(대략 추정을 고름)으로 남긴다.
+        } else if let tile = choice.closeFood, tile.isEstimate {
+            // 종류 기준 추정과 끝말 묶음 추정(#71)은 같은 행동(대략 추정을 고름)으로 남기고, 경우는 f·g로 나눈다(#83).
+            // 추천 없는 화면에서 붙은 a(영양정보 못 찾음)는 모델 영양 추정이 아니므로 f·g로 바꾼다.
             entry.action = .categoryEstimate
+            entry.reasons.removeAll { $0 == .notFound }
+            entry.reasons.append(tile.kind.isSuffixEstimate ? .suffixEstimate : .categoryEstimate)
             if hasRecommendation { entry.reasons.append(.userChangedChoice) }
         } else if index == 0 {
             entry.action = .accepted
