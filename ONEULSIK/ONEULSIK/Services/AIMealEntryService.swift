@@ -1110,6 +1110,14 @@ final class AIMealEntryService: MealEntryAnalyzing {
             if prefersProducts, !products.isEmpty {
                 return packagedQuestion(products, input: input, items: items, remaining: remaining)
             }
+            // 이름이 정식·백반(MealSetSplits.json 대상 끝말) 그 자체면 무엇이 나왔는지 몰라 제품·검색 후보로 기록하지 않고
+            // [직접 검색하기]만 남는 가까운 음식 고르기(나눠 적기 안내, #69)로 보낸다(#83). 검색하면 이름에 '정식'이 든
+            // 업체 제품(예: 정식품리얼코코넛 두유)이 한 업체 묶음으로 자동 선택됐다. 업체명을 적은 입력은 기존 경로.
+            if input.brand.isEmpty, MealSetSplitCatalog.isTargetOnly(input.name) {
+                MealDebugLog.log("정식·백반만 입력 → 직접 검색만(가까운 음식 고르기): \(input.name)")
+                return try await closeFoodQuestion(input, recommended: nil, badge: CloseFoodTile.recommendedBadge, others: [],
+                    category: nil, explanation: nil, items: items, remaining: remaining)
+            }
             if isUnspecified(input.name) {
                 return try await estimatedWithoutQuestion(input, estimate: try await model("영양 추정").estimateNutrition(for: input),
                     reason: "무엇인지 정해지지 않은 반찬", items: items, remaining: remaining)
