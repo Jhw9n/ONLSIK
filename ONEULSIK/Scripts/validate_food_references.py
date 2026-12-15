@@ -107,11 +107,13 @@ def main():
                 raise ValueError(f"Invalid pinnedReference: {entry['name']}")
             # 같은 이름 '음식' 자료의 가운데 값(#51, D5): 지정 자료와 이름·기준 단위가 같은 자료로 음식 DB에서 다시 계산해 같아야 한다.
             # 자료집 영양값(2026-12-08 사용자 결정, #55): guideSource가 있는 sameNameMedian은 DB 가운데 값이 아니라 자료집 100당 값이다.
-            # 단위가 지정 자료와 같고, 영양값이 유한한 0 이상이고, 출처 문구가 있어야 한다.
+            # 단위가 지정 자료와 같고(지정 자료가 mL이면 자료집 g 값도 허용, #79: 앱이 100g 기준 자료로 바꿔 대표 분량표의 g 제공량으로 계산),
+            # 영양값이 유한한 0 이상이고, 출처 문구가 있어야 한다.
             guide = entry.get("sameNameMedian", {}).get("guideSource") if isinstance(entry.get("sameNameMedian"), dict) else None
             if guide is not None:
                 median = entry["sameNameMedian"]
-                if (not isinstance(guide, str) or not guide.strip() or median["unit"] != entry["amountUnit"]
+                if (not isinstance(guide, str) or not guide.strip()
+                        or (median["unit"] != entry["amountUnit"] and (median["unit"], entry["amountUnit"]) != ("g", "mL"))
                         or any(not isinstance(median[column], (int, float)) or not math.isfinite(median[column]) or median[column] < 0
                                for column in ("calories", "carbohydrates", "protein", "fat"))):
                     raise ValueError(f"Invalid guide nutrition: {entry['name']}")

@@ -64,6 +64,22 @@ nonisolated struct FoodReference: Decodable, Sendable {
         return result
     }
 
+    /// 자료집 100g당 값(sameNameMedian.guideSource)을 적용한 자료. 단위가 같으면 applyingSameNameMedian과 같다.
+    /// 자료집 값이 g이고 지정 자료가 mL이면(#79) 같은 식품코드의 100g 기준 자료로 바꾼다(대표 분량표의 g 제공량을 쓰게).
+    func applyingGuideValue(to food: FoodCatalogItem) -> FoodCatalogItem {
+        guard let median = sameNameMedian, median.guideSource != nil, median.unit == "g", food.amountUnit == "mL",
+              food.id == referenceID, !FoodReferenceCatalog.isPinnedFood(referenceID, reference: self) else {
+            return applyingSameNameMedian(to: food)
+        }
+        var result = FoodCatalogItem(id: food.id, name: food.name, servingUnit: "g", servingGrams: 100,
+            nutrition: NutritionValues(calories: median.calories, carbohydrateGrams: median.carbohydrates,
+                                       proteinGrams: median.protein, fatGrams: median.fat),
+            brand: food.brand, source: food.source, sourceDate: food.sourceDate,
+            category: food.category, packageAmount: food.packageAmount, categoryCode: food.categoryCode)
+        result.productNote = food.productNote
+        return result
+    }
+
     var names: [String] { [name] + aliases }
 
     func matches(_ food: FoodCatalogItem) -> Bool {

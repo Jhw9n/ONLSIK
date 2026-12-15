@@ -2079,8 +2079,10 @@ final class AIMealEntryService: MealEntryAnalyzing {
     private func calculatedItem(_ selection: MealFoodSelection) async throws -> MealEntryItem {
         // 자료집 100g당 값을 적은 참고표(sameNameMedian.guideSource, #45·#59)가 가리키는 자료는 어느 경로로 골랐든 그 값을 쓴다
         // (예: 비슷한 음식 질문으로 고른 돼지갈비구이 간장). 이미 적용된 값이면 그대로다.
+        // 자료집 값이 g이고 고른 DB 자료가 mL이면(#79 [B]) 100g 기준 자료로 바꿔 계산한다. 그러면 대표 분량표의 g 제공량이 그대로 쓰이고
+        // DB 1인분 mL(DishServings)는 쓰지 않는다(영양값과 분량이 같은 자료집 항목의 g라 mL 변환 없음, 결정 B의 1mL=1g 일괄 적용과 다름).
         let food = FoodReferenceCatalog.guideReference(for: selection.food, name: selection.input.name)?
-            .applyingSameNameMedian(to: selection.food) ?? selection.food
+            .applyingGuideValue(to: selection.food) ?? selection.food
         // 국물·면 mL 항목에 대표 분량을 mL로 쓰기 전에, 같은 요리(어순만 다른 이름 포함)의 g 항목이 있으면 그 항목을 쓴다(g 항목 우선).
         if selection.portionOverride == nil, !["g", "mL"].contains(selection.input.unit),
            FoodPortion.representative(for: food, allowsVolumeAsWeight: true)?.isVolumeAsWeight == true,
