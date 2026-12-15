@@ -29,7 +29,8 @@ sameNameMedian을 넣지 않는다(있으면 뺀다, 2026-12-07 사용자 결정
   python3 -B Scripts/build_dish_order_aliases.py report          # 개수·예시 출력
   python3 -B Scripts/build_dish_order_aliases.py excluded        # 뺀 이름 전체와 이유
   python3 -B Scripts/build_dish_order_aliases.py json            # 참고표 항목 형식(JSON)으로 출력
-  python3 -B Scripts/build_dish_order_aliases.py apply           # FoodReferences.json 끝에 넣는다(이 스크립트가 넣은 항목은 바꿔 넣음)
+  python3 -B Scripts/build_dish_order_aliases.py apply           # FoodReferences.json의 생성 항목 묶음을 다시 만든다(처음이면 손으로 넣은 항목 뒤에 넣음).
+                                                                  # 손으로 넣은 항목(묶음 앞뒤)은 줄을 그대로 두고, 사람이 정한 값(FoodReferenceOverrides.json)을 합친다(#81)
   python3 -B Scripts/build_dish_order_aliases.py check           # FoodReferences.json의 생성 항목이 지금 결과와 같은지(다르면 종료 코드 1)
   python3 -B Scripts/build_dish_order_aliases.py mixed           # 같은 이름 자료가 g·mL로 섞인 별칭(가운데 값은 지정 자료 단위 안에서만)
   python3 -B Scripts/build_dish_order_aliases.py split           # 같은 이름 '음식' 자료가 g·mL로 나뉜 이름 전체와 단위별 가운데 값
@@ -235,18 +236,72 @@ def rendered(entries):
                       for entry in entries)
 
 
+def entry_blocks(raw):
+    """참고표 원문을 최상위 항목 단위 줄 범위로 나눈다(항목은 "  {"로 시작해 "  }" 또는 "  },"로 끝난다)."""
+    lines = raw.split("\n")
+    blocks, start = [], None
+    for index, line in enumerate(lines):
+        if line == "  {":
+            start = index
+        elif line in ("  }", "  },") and start is not None:
+            blocks.append((start, index))
+            start = None
+    return lines, blocks
+
+
 def manual_text():
-    """참고표 파일에서 이 스크립트가 넣은 항목을 뺀 원문(손으로 넣은 항목의 모양을 그대로 둔다)"""
+    """참고표 파일에서 이 스크립트가 넣은 항목을 뺀 원문. 손으로 넣은 항목은 줄을 그대로 두고, 생성 항목 묶음의 앞과 뒤로 나눠
+    돌려준다(#81: 전에는 생성 항목 뒤에 손으로 넣은 항목을 버렸다). 생성 항목이 없으면 뒤쪽은 빈 목록이다.
+    돌려주는 값: (앞쪽 원문 "[\n...항목]", 뒤쪽 항목 원문 목록, 손으로 넣은 항목 목록)"""
     raw = REFERENCES.read_text()
     entries = json.loads(raw)
-    generated = [entry for entry in entries if entry.get("basisNote", "").startswith(GENERATED_PREFIX)]
-    if not generated:
-        return raw, entries
-    first = rendered([generated[0]]).split("\n")[0:2]
-    marker = "\n".join(first)
-    index = raw.index(",\n" + marker)
+    lines, blocks = entry_blocks(raw)
+    if len(blocks) != len(entries):
+        raise ValueError(f"참고표 항목 줄을 나누지 못함: 항목 {len(entries)}개, 나눈 덩어리 {len(blocks)}개")
+    generated = [index for index, entry in enumerate(entries) if entry.get("basisNote", "").startswith(GENERATED_PREFIX)]
     manual = [entry for entry in entries if not entry.get("basisNote", "").startswith(GENERATED_PREFIX)]
-    return raw[:index] + "\n]\n", manual
+
+    def text(start, end):
+        return "\n".join(lines[start:end + 1]).rstrip(",")
+
+    if not generated:
+        return "[\n" + ",\n".join(text(*block) for block in blocks), [], manual
+    if generated != list(range(generated[0], generated[-1] + 1)):
+        raise ValueError("어순 별칭 항목이 한 묶음으로 이어져 있지 않음")
+    before = [text(*block) for block in blocks[:generated[0]]]
+    after = [text(*block) for block in blocks[generated[-1] + 1:]]
+    return "[\n" + ",\n".join(before), after, manual
+
+
+OVERRIDES = ROOT / "Scripts/FoodReferenceOverrides.json"
+
+
+def with_overrides(entries):
+    """사람이 값을 정한 어순 별칭 항목의 필드(Scripts/FoodReferenceOverrides.json, #81)를 생성 항목에 합친다.
+    basisNoteAppend는 생성된 basisNote 뒤에 붙이고, 그 밖의 필드는 같은 필드를 바꾸거나 basisNote 앞(sameNameMedian은 끝)에 넣는다."""
+    overrides = json.loads(OVERRIDES.read_text())["entries"]
+    names = {entry["name"] for entry in entries}
+    unused = sorted(set(overrides) - names)
+    if unused:
+        raise ValueError(f"FoodReferenceOverrides.json에 생성되지 않는 이름: {', '.join(unused)}")
+    result = []
+    for entry in entries:
+        override = overrides.get(entry["name"])
+        if override is None:
+            result.append(entry)
+            continue
+        merged = dict(entry)
+        for key, value in override.items():
+            if key == "basisNoteAppend":
+                merged["basisNote"] = f"{merged['basisNote']} {value}"
+            elif key in merged or key == "sameNameMedian":
+                merged[key] = value
+            else:
+                items = list(merged.items())
+                at = next(index for index, (name, _) in enumerate(items) if name == "basisNote")
+                merged = dict(items[:at] + [(key, value)] + items[at:])
+        result.append(merged)
+    return result
 
 
 def with_manual_medians(raw):
@@ -273,6 +328,9 @@ def with_manual_medians(raw):
             continue
         # 업체 제품 이름 끝말 가운데 값(#65, Scripts/build_suffix_product_references.py가 만든 항목)은 그 스크립트가 계산한다.
         if entry.get("basisNote", "").startswith("제품 이름 끝말 가운데 값(#65)"):
+            continue
+        # 가운데 값을 다시 계산하지 않기로 한 손으로 넣은 항목(FoodReferenceOverrides.json medianExcluded, #81)은 지금 값 그대로 둔다.
+        if entry["name"] in json.loads(OVERRIDES.read_text()).get("medianExcluded", {}):
             continue
         row = database.execute("SELECT * FROM foods WHERE id = ?", (entry["referenceID"],)).fetchone()
         median = None
@@ -352,9 +410,15 @@ def main(argv):
             print(f"{name}\t{alias}\t{reason}")
         return 0
     if command in ("apply", "check"):
-        manual_raw, manual = manual_text()
-        manual_raw, changed = with_manual_medians(manual_raw)
-        text = manual_raw[:-len("\n]\n")] + ",\n" + rendered(accepted) + "\n]\n"
+        before, after, manual = manual_text()
+        # 손으로 넣은 항목의 가운데 값(D5)은 앞쪽·뒤쪽 원문 모두에서 다시 계산한다.
+        before, changed = with_manual_medians(before + "\n]\n")
+        before = before[:-len("\n]\n")]
+        after_text, changed_after = with_manual_medians("[\n" + ",\n".join(after) + "\n]\n") if after else ("", [])
+        changed = sorted(changed + changed_after)
+        parts = [part for part in [before[len("[\n"):], rendered(with_overrides(accepted)),
+                                   after_text[len("[\n"):-len("\n]\n")] if after else ""] if part]
+        text = "[\n" + ",\n".join(parts) + "\n]\n"
         if command == "check":
             same = REFERENCES.read_text() == text
             print("같음" if same else "다름: apply로 다시 만드세요")

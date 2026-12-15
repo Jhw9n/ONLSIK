@@ -92,6 +92,20 @@ AI가 첫 후보군에서 답을 찾지 못하면 같은 음식의 검색어를 
 
 ## 유지보수
 
+### 참고표 값을 바꿀 때 고칠 곳(#81)
+
+`FoodReferences.json` 항목은 만든 곳에 따라 세 가지이고, 고칠 곳이 다릅니다. 고친 뒤에는 `python3 -B Scripts/build_dish_order_aliases.py check`·`python3 -B Scripts/build_suffix_product_references.py check`·`python3 -B Scripts/validate_food_references.py`를 돌립니다.
+
+| 항목 | 알아보는 법 | 고칠 곳 |
+| --- | --- | --- |
+| 손으로 넣은 항목 | basisNote가 아래 두 문구로 시작하지 않음 | `FoodReferences.json`에서 바로 고친다. 생성 스크립트는 이 항목의 줄을 그대로 둔다(어순 별칭 묶음 앞이든 뒤든). 같은 이름 자료 가운데 값(D5, `sameNameMedian`)은 `build_dish_order_aliases.py apply`가 다시 계산하므로, 지금 값을 그대로 두려면 `Scripts/FoodReferenceOverrides.json`의 `medianExcluded`에 이름과 이유를 적는다. 자료집 값(`guideSource`)이 있는 항목은 다시 계산하지 않는다. |
+| 어순 별칭(#51) | basisNote가 "어순 별칭(#51)"로 시작 | `FoodReferences.json`을 직접 고치면 `apply`가 음식 DB에서 다시 만들어 지운다. 사람이 정한 값은 `Scripts/FoodReferenceOverrides.json`의 `entries`에 이름별로 적는다: `basisNoteAppend`(생성된 basisNote 뒤에 붙일 문장), `estimatedPortions`·`sameNameMedian` 등(같은 필드를 바꿈). 그다음 `build_dish_order_aliases.py apply`. |
+| 제품 이름 끝말 가운데 값(#65) | basisNote가 "제품 이름 끝말 가운데 값(#65)"로 시작 | `Scripts/build_suffix_product_references.py`의 목록을 고치고 그 스크립트의 `apply`. |
+
+2026-12-15 기준 사람이 값을 정한 어순 별칭은 간장돼지갈비구이(#59 자료집 값·1인분 250g), 석쇠고등어구이(#77), 무갈치조림(#79) 3개이고, 가운데 값을 다시 계산하지 않는 손으로 넣은 항목은 김치볶음밥 1개입니다(전 스크립트가 처리하지 않던 묶음 뒤 항목이라 값이 바뀌지 않게 둠).
+
+엑셀 원본을 읽는 `build_dish_servings.py`·`build_category_estimates.py`는 openpyxl이 필요합니다. 저장소에는 패키지를 두지 않고, 저장소 밖 가상환경에서 실행합니다(예: `python3 -m venv /tmp/oneulsik-venv && /tmp/oneulsik-venv/bin/pip install openpyxl`, 원본은 `20260828_음식DB_19617건.xlsx`).
+
 `python3 Scripts/validate_food_references.py`로 전체 참조 코드의 존재, 원본 메타데이터 일치, 일반 조리 음식 여부, 유한·비음수 영양값 및 별칭 충돌을 검증합니다. DB를 교체하거나 별칭을 추가할 때 실행합니다. 영양학적 정확도 검증을 대신하지 않습니다.
 
 이 스크립트는 "DB에 항목이 있는가"만 봅니다. 앱이 실제로 고르는 항목에 대표 분량이 붙는지는 테스트 `PortionLinkTests`(보고서의 "대표 분량 연결", L01·L02)가 봅니다. 대표 분량표(`FoodPortion`)의 각 행과 이 참고표의 각 항목을 수량 없이 입력해 앱 흐름을 그대로 돌리고, 대표 분량·참고표·포장량 근거로 1단위를 가정한 기록 카드까지 가면 연결된 것으로 봅니다. 2026-11-24(#41 2차 B)부터 수량이 없으면 묻지 않고 AI 분량 추정이나 영양 기준량으로도 기록하므로, 그런 기록(분량 근거 aiEstimated·entered)은 연결되지 않은 항목으로 보고합니다.

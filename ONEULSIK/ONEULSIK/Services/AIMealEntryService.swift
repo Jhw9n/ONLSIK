@@ -2155,7 +2155,12 @@ final class AIMealEntryService: MealEntryAnalyzing {
             // mL 기준 국물·면 항목이면 대표 분량 N g을 N mL로 본다(VolumeAsWeight.json).
             // 대표 분량 단위가 1인분이 아니고(예: 자료집 1중간접시) 이 자료를 가리키는 참고표에 1인분 값이 따로 있으면
             // 1인분은 그 값으로 계산한다(#59, 2026-12-09 사용자 결정: 1중간접시를 1인분으로 쓰지 않음).
-            let separateServing = input.unit == "인분" && !portion.accepts("인분") ? Self.separateServingAmount(for: food) : nil
+            // 자료집 g 값으로 100g 기준 자료로 바꾼 mL 자료(#79)는 참고표가 원래 자료(selection.food)를 가리키므로 그 자료로 찾는다(#81).
+            // 이때 1인분 값이 대표 분량과 같으면(예: 보쌈 1인분 300 = 돼지고기수육 1접시 300g) 지금처럼 대표 분량 단위로 안내한다.
+            let originalServing = food.id == selection.food.id && food.amountUnit != selection.food.amountUnit
+                ? Self.separateServingAmount(for: selection.food).flatMap { $0 == portion.grams ? nil : $0 } : nil
+            let separateServing = input.unit == "인분" && !portion.accepts("인분")
+                ? Self.separateServingAmount(for: food) ?? originalServing : nil
             basis = separateServing ?? portion.grams
             count = input.quantity
             // 입력한 단위를 그대로 보여준다. 1인분을 대표 분량 1단위(예: 1접시)로 계산했으면 그 단위를 안내에 남긴다.

@@ -5,6 +5,7 @@ FoodPortion.swift의 두 가지 작성 방식을 모두 읽는다.
 - switch 방식(2026-11-16 이전): `case "이름", ...:` + `portion = ("단위", 양, 출처)`,
   보조 표는 `case "이름": portion = ("단위", 양, 쪽번호)`
 - 조회 표 방식: `Row(names: [...], unit: "...", grams: ..., source: ..., equivalentUnits: [...])`
+  (자료집 출처 `guideSource(page: N)`은 쪽 번호 보간 또는 `guidePagePrefix + String(page)` 둘 다 읽는다, #81)
 
 사용법:
   python3 Scripts/dump_food_portions.py dump [REF]           # REF 생략 시 작업 트리
@@ -33,8 +34,15 @@ def string_constants(text):
 
 
 def page_template(text):
+    """자료집 쪽 번호 출처의 앞부분 주소. 문자열 보간("...page=\\(page)")과 앞부분 상수 + 쪽 번호
+    (`guidePagePrefix = "...page="`, `guidePagePrefix + String(page)`, 2026-12 이후 FoodPortion.swift) 두 방식을 읽는다."""
     match = re.search(r'"(https://[^"]*page=)\\\((?:portion\.)?page\)"', text)
-    return match.group(1) if match else None
+    if match:
+        return match.group(1)
+    match = re.search(r'let (\w+) = "(https://[^"]*page=)"', text)
+    if match and re.search(rf"{match.group(1)} \+ String\(page\)", text):
+        return match.group(2)
+    return None
 
 
 def resolve(expression, constants, template):
