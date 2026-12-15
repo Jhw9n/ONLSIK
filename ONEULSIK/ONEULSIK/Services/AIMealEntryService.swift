@@ -1121,7 +1121,12 @@ final class AIMealEntryService: MealEntryAnalyzing {
                 if reference.matches(food) {
                     // 같은 이름 '음식' 자료가 여러 건이면 가운데 값(#51, 참고표 sameNameMedian)
                     let food = reference.applyingSameNameMedian(to: try await preferredReferenceFood(reference, food: food))
-                    if candidates(from: [food], input: input).first != nil {
+                    // g로 적은 입력인데 지정 자료가 mL이고 참고표에 자료집 g 값이 있으면(#79) 그 자료를 그대로 쓴다(#83).
+                    // 계산할 때(calculatedItem) 자료집 100g 기준 자료로 바뀌어 g 입력도 계산된다. 이 조건이 없으면 mL 자료가
+                    // g 입력 후보에서 빠져 이름이 비슷한 다른 g 자료(예: 갈치구이 기름)로 간다.
+                    let usesGuideGrams = input.unit == "g" && food.amountUnit == "mL" && food.id == reference.referenceID
+                        && reference.sameNameMedian?.guideSource != nil && reference.sameNameMedian?.unit == "g"
+                    if usesGuideGrams || candidates(from: [food], input: input).first != nil {
                         if reference.isSubstitute { return try await substituteQuestion(reference, food: food, input: input, items: items, remaining: remaining) }
                         return try await resolveSelection(MealFoodSelection(input: input, food: food, isSimilar: normalized(food.name) != normalized(input.name)), items: items, remaining: remaining)
                     }
