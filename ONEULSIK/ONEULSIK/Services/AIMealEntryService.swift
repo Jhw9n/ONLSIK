@@ -2052,7 +2052,28 @@ final class AIMealEntryService: MealEntryAnalyzing {
         if item.productNote == nil, selection.food.category == "가공식품", !selection.food.brand.isEmpty, item.food.brand.isEmpty {
             item.productNote = ProductBasisText.product(brand: selection.food.brand, name: selection.food.name, recordedName: item.food.name)
         }
-        return item
+        return Self.withGuideBasis(item, selection: selection)
+    }
+
+    /// 참고표의 자료집 100g당 값(sameNameMedian.guideSource, #45·#59·#77)으로 계산한 기록은 카드 근거 문구와 저장 출처를
+    /// 음식 DB 자료 이름이 아니라 자료집으로 바꾼다(#79). 영양값·분량·이름은 그대로다. calculatedItem이 값을 적용하는 조건과 같다.
+    private static func withGuideBasis(_ item: MealEntryItem, selection: MealFoodSelection) -> MealEntryItem {
+        guard let reference = FoodReferenceCatalog.guideReference(for: selection.food, name: selection.input.name),
+              let median = reference.sameNameMedian, let guideSource = median.guideSource,
+              let guide = GuideBasisText(guideSource: guideSource),
+              item.food.id == reference.referenceID, item.food.amountUnit == median.unit,
+              !FoodReferenceCatalog.isPinnedFood(reference.referenceID, reference: reference) else { return item }
+        var food = item.food
+        food.source = guide.source
+        var result = MealEntryItem(id: item.id, food: food, servingCount: item.servingCount,
+                                   portionBasis: item.portionBasis, nutritionBasis: item.nutritionBasis)
+        result.scale = item.scale
+        result.quantityNote = item.quantityNote
+        result.volumeNote = item.volumeNote
+        result.portionNote = item.portionNote
+        result.productNote = item.productNote ?? guide.cardNote
+        result.setMealNote = item.setMealNote
+        return result
     }
 
     private func calculatedItem(_ selection: MealFoodSelection) async throws -> MealEntryItem {
