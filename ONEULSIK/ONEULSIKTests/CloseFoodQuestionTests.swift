@@ -362,4 +362,28 @@ struct CloseFoodQuestionTests {
                expected: "솥고등어구이, 고등어구이, 등어구이(둘 다 같음); 김밥(2글자)·떡볶이(앞부분 더 김)·도시락·정식 없음",
                actual: "\(spaced) / \(joined)", failures: failures)
     }
+
+    @Test("정식·백반만 입력(#83): 제품·검색 후보 없이 [직접 검색하기]만, 나눠 적기 안내(#69). 업체 제품 '정식품…'으로 기록하지 않음", arguments: [
+        ("CF15", "정식", #"{"food":"정식"}"#),
+        ("CF16", "백반", #"{"food":"백반"}"#),
+        ("CF17", "정식 1인분", #"{"food":"정식","portion":{"amount":1,"unit":"인분"}}"#),
+    ])
+    func setMealTargetOnly(_ id: String, _ input: String, _ json: String) async throws {
+        let service = try Self.service(json)
+        guard case .question(let question) = try await service.analyze(input) else {
+            report(suite: "가까운 음식 고르기", id: id, input: input, expected: "질문", actual: "바로 기록",
+                   failures: [Failure(type: .question, message: "질문 없이 기록")])
+            return
+        }
+        var failures = Self.commonFailures(question)
+        if question.choices.map(\.title) != [CloseFoodTile.directSearchTitle] {
+            failures.append(Failure(type: .question, message: "칸 \(question.choices.map(\.title))"))
+        }
+        let name = MealSetSplitCatalog.targets.first { FoodReferenceCatalog.normalized($0) == FoodReferenceCatalog.normalized(input.split(separator: " ").first.map(String.init) ?? input) } ?? input
+        if question.explanation != AIMealEntryService.searchOnlyExplanation(name) {
+            failures.append(Failure(type: .displayText, message: "안내 ‘\(question.explanation)’"))
+        }
+        report(suite: "가까운 음식 고르기", id: id, input: input, expected: "[직접 검색하기]만, 나눠 적기 안내",
+               actual: Self.describe(question) + " | 안내 ‘\(question.explanation)’", failures: failures)
+    }
 }
