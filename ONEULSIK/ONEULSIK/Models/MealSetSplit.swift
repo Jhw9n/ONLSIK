@@ -37,6 +37,12 @@ nonisolated enum MealSetSplitCatalog {
         file?.noteFormat.replacingOccurrences(of: "{input}", with: input)
     }
 
+    /// 이름이 대상 끝말 그 자체인지(정규화 비교, 예: "정식", "백 반"). 그러면 무엇이 나왔는지 몰라 제품·검색 후보로 기록하지 않는다(#83).
+    static func isTargetOnly(_ name: String) -> Bool {
+        let key = FoodReferenceCatalog.normalized(name)
+        return !key.isEmpty && targets.contains { FoodReferenceCatalog.normalized($0) == key }
+    }
+
     /// 이름이 대상 끝말로 끝나면(정규화 비교, 공백 무시) 끝말과 그 앞 공백을 뗀 앞부분. 앞부분이 비면 nil.
     static func front(of name: String) -> String? {
         let key = FoodReferenceCatalog.normalized(name)

@@ -326,7 +326,8 @@ struct SearchImprovementLogTests {
         log.clear()
     }
 
-    @Test("추천 없는 화면(DB 후보 없음)에서 종류 기준 추정 → a, 종류 기준 추정")
+    // 2026-12-15(#83): 종류 기준 추정을 고르면 경우 a 대신 f(SL13 기대값 a → f).
+    @Test("추천 없는 화면(DB 후보 없음)에서 종류 기준 추정 → f, 종류 기준 추정")
     func categoryWithoutRecommendation() async throws {
         let category = Self.food("CATEGORY-1-g", "밥류 자료 가운데 값", kcalPer100: 159)
         let question = Self.closeFoodQuestion([
@@ -334,7 +335,7 @@ struct SearchImprovementLogTests {
             Self.searchTile(input: "규동")])
         let log = Self.temporaryLog()
         _ = try await run("규동", analyzer: ScriptedAnalyzer { .question(question) }, log: log, select: 0)
-        check("SL13", "추천 없는 가까운 음식 고르기에서 종류 기준 추정", log.entries(), reasons: [.notFound], action: .categoryEstimate)
+        check("SL13", "추천 없는 가까운 음식 고르기에서 종류 기준 추정", log.entries(), reasons: [.categoryEstimate], action: .categoryEstimate)
         log.clear()
     }
 
@@ -409,5 +410,50 @@ struct SearchImprovementLogTests {
         report(suite: "검색 개선 기록", id: "SL15", input: "규동(직접 검색에서 고르지 않고 돌아옴)",
                expected: "선택 화면 유지, 떠나면 경우 b, 행동 응답 없음", actual: noPick?.summary ?? "기록 없음", failures: noPickFailures)
         noPickLog.clear()
+    }
+
+    @Test("추천 없는 화면에서 끝말 묶음 추정 → g, 추천 있는 화면에서 종류 기준 추정 → b,d,f (#83)")
+    func estimateReasons() async throws {
+        let suffix = Self.food("SUFFIX-도시락-g", "도시락 제품 가운데 값", kcalPer100: 160)
+        let suffixQuestion = Self.closeFoodQuestion([
+            Self.tile("suffix-도시락", suffix, input: "고기도시락", kind: .suffixEstimate(suffix: "도시락")),
+            Self.searchTile(input: "고기도시락")])
+        let suffixLog = Self.temporaryLog()
+        _ = try await run("고기도시락", analyzer: ScriptedAnalyzer { .question(suffixQuestion) }, log: suffixLog, select: 0)
+        check("SL16", "추천 없는 가까운 음식 고르기에서 끝말 묶음 추정", suffixLog.entries(), reasons: [.suffixEstimate], action: .categoryEstimate)
+        suffixLog.clear()
+
+        let suggested = Self.food("D405-297470000-0001", "선지해장국 내장")
+        let category = Self.food("CATEGORY-9-g", "국·탕류 자료 가운데 값", kcalPer100: 60)
+        let question = Self.closeFoodQuestion([
+            Self.tile("first", suggested, input: "선지해장국", badge: CloseFoodTile.recommendedBadge),
+            Self.tile("category-9", category, input: "선지해장국", kind: .categoryEstimate(categoryID: 9)),
+            Self.searchTile(input: "선지해장국")])
+        let log = Self.temporaryLog()
+        _ = try await run("선지해장국", analyzer: ScriptedAnalyzer { .question(question) }, log: log, select: 1)
+        check("SL17", "추천 있는 가까운 음식 고르기에서 종류 기준 추정", log.entries(),
+              reasons: [.similarQuestion, .userChangedChoice, .categoryEstimate], action: .categoryEstimate)
+        log.clear()
+    }
+
+    @Test("#83 전에 저장된 기록(경우 a·종류 기준 추정, 기준 없는 kcal)을 그대로 읽는다")
+    func readsOldEntries() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("search-log-old-\(UUID().uuidString).json")
+        let old = #"[{"id":"7F1C2C4E-1D2B-4C51-9A8E-3B1F0D6A2E11","date":"2026-12-10T03:21:00Z","inputText":"규동","foodName":"규동","reasons":["a"],"selectedName":"밥류 자료 가운데 값","selectedKcal":159,"action":"종류 기준 추정"},{"id":"0B5F4C1A-8E2D-4F7B-B1A3-6C9D2E4F8A07","date":"2026-12-10T03:22:00Z","inputText":"선지해장국","foodName":"선지해장국","reasons":["b","d"],"suggestedName":"선지해장국 내장","suggestedKcal":79,"action":"다른 항목"}]"#
+        try Data(old.utf8).write(to: url)
+        let log = SearchImprovementLog(fileURL: url)
+        let entries = log.entries()
+        var failures: [Failure] = []
+        if entries.map(\.reasons) != [[.notFound], [.similarQuestion, .userChangedChoice]] || entries.map(\.action) != [.categoryEstimate, .otherItem] {
+            failures.append(Failure(type: .error, message: "읽은 기록 \(entries.map(\.summary))"))
+        }
+        // 새 기록을 덧붙여도 옛 기록이 남는다.
+        log.append(SearchImprovementEntry(date: .now, inputText: "고기도시락", foodName: "고기도시락", reasons: [.suffixEstimate], action: .categoryEstimate))
+        if log.entries().count != 3 || log.entries().first?.reasons != [.notFound] {
+            failures.append(Failure(type: .error, message: "덧붙인 뒤 \(log.entries().map(\.summary))"))
+        }
+        report(suite: "검색 개선 기록", id: "SL18", input: "#83 전 기록 파일 2건 + 새 기록 1건",
+               expected: "옛 기록 2건 그대로(경우 a / b,d), 덧붙인 뒤 3건", actual: log.entries().map(\.summary).joined(separator: " / "), failures: failures)
+        log.clear()
     }
 }

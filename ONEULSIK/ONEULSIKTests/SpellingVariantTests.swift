@@ -40,4 +40,18 @@ struct SpellingVariantTests {
                expected: "두 표기의 첫 검색 후보가 같음", actual: "\(standard?.name ?? "없음") / \(variant?.name ?? "없음")",
                failures: failures)
     }
+
+    /// #83: 검색 SQL의 표기 맞춤(REPLACE)을 SpellingVariants.json databaseKey에서 만든다. 전에 SQL에 직접 쓰던 식과 글자까지 같아야
+    /// 검색 결과가 바뀌지 않는다. 다른 변형에 databaseKey를 켜면 이 테스트가 실패하므로, 그때는 전체 테스트·평가로 확인하고 기대값을 고친다.
+    @Test("검색 SQL 표기 맞춤 식(databaseKey)")
+    func databaseKeyExpression() {
+        let name = SpellingVariant.databaseKeyExpression("name_key")
+        let brand = SpellingVariant.databaseKeyExpression("brand_key")
+        var failures: [Failure] = []
+        if name != "REPLACE(name_key, '돈까스', '돈가스')" { failures.append(Failure(type: .search, message: "name_key 식 \(name)")) }
+        if brand != "REPLACE(brand_key, '돈까스', '돈가스')" { failures.append(Failure(type: .search, message: "brand_key 식 \(brand)")) }
+        report(suite: "표기 변형", id: "VS01", input: "SpellingVariants.json databaseKey",
+               expected: "전 SQL과 같음: REPLACE(name_key, '돈까스', '돈가스'), REPLACE(brand_key, '돈까스', '돈가스')",
+               actual: "\(name), \(brand)", failures: failures)
+    }
 }

@@ -4,6 +4,8 @@ import Foundation
 nonisolated struct SpellingVariant: Decodable, Sendable {
     let standard: String
     let variants: [String]
+    /// true면 음식 DB 검색 SQL에서 DB 이름 쪽 표기도 표준 표기로 바꿔 비교한다(#83)
+    let databaseKey: Bool?
 
     private struct File: Decodable { let entries: [SpellingVariant] }
 
@@ -13,6 +15,20 @@ nonisolated struct SpellingVariant: Decodable, Sendable {
               let file = try? JSONDecoder().decode(File.self, from: data) else { return [] }
         return file.entries
     }()
+
+    /// SQL 식: 열(예: name_key)의 변형 표기를 표준 표기로 바꾼 값. databaseKey가 켜진 항목만 쓴다(#83).
+    /// 예: REPLACE(name_key, '돈까스', '돈가스'). DB 키에는 띄어쓰기가 없어 글자 그대로 바꾼다.
+    static func databaseKeyExpression(_ column: String) -> String {
+        entries.filter { $0.databaseKey == true }.reduce(column) { expression, entry in
+            entry.variants.reduce(expression) { current, variant in
+                "REPLACE(\(current), \(sqlLiteral(variant)), \(sqlLiteral(entry.standard)))"
+            }
+        }
+    }
+
+    private static func sqlLiteral(_ text: String) -> String {
+        "'" + text.replacingOccurrences(of: "'", with: "''") + "'"
+    }
 
     /// 글자 사이 띄어쓰기를 허용하는 정규식 조각. 예: "소세지" → 소\s*세\s*지
     static func spacedPattern(_ text: String) -> String {

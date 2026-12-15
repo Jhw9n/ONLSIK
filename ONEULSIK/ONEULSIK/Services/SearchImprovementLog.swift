@@ -7,7 +7,8 @@ import Foundation
 nonisolated struct SearchImprovementEntry: Codable, Equatable, Identifiable, Sendable {
     /// 남긴 이유(여러 개일 수 있다)
     enum Reason: String, Codable, CaseIterable, Sendable {
-        /// a. 영양정보를 찾지 못함(오류, AI 영양 추정으로 기록, 또는 추천 없는 가까운 음식 고르기 #63 4b)
+        /// a. 영양정보를 찾지 못함(오류, AI 영양 추정으로 기록, 또는 추천 없는 가까운 음식 고르기 #63 4b에서 추정을 고르지 않음).
+        /// 종류 기준 추정·끝말 묶음 추정을 고르면 a 대신 f·g(#83). 그 전 기록에는 추정을 고른 경우도 a로 남아 있다.
         case notFound = "a"
         /// b. 추천이 있는 "가까운 음식을 골라 주세요"를 보여 줌(#63 4b 전에는 "비슷한 음식 기준으로 기록할까요?")
         case similarQuestion = "b"
@@ -17,6 +18,10 @@ nonisolated struct SearchImprovementEntry: Codable, Equatable, Identifiable, Sen
         case userChangedChoice = "d"
         /// e. 열량 확인 문구("열량이 높게 계산됐어요")가 뜸
         case calorieCheck = "e"
+        /// f. 가까운 음식 고르기에서 종류 기준 추정(CategoryEstimates.json 분류 가운데 값)을 고름(#83)
+        case categoryEstimate = "f"
+        /// g. 가까운 음식 고르기에서 끝말 묶음 추정(MealSuffixEstimates.json, #71)을 고름(#83)
+        case suffixEstimate = "g"
 
         var label: String {
             switch self {
@@ -25,6 +30,8 @@ nonisolated struct SearchImprovementEntry: Codable, Equatable, Identifiable, Sen
             case .nameMismatch: "c 이름 다름"
             case .userChangedChoice: "d 제안 거절·다른 항목"
             case .calorieCheck: "e 열량 확인"
+            case .categoryEstimate: "f 종류 기준 추정"
+            case .suffixEstimate: "g 끝말 묶음 추정"
             }
         }
     }

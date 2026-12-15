@@ -100,7 +100,7 @@ private actor FoodCatalogDatabase {
         try Task.checkCancellation()
         let marks = Array(repeating: "?", count: nameKeys.count).joined(separator: ", ")
         return try execute("SELECT \(columns) FROM foods WHERE brand = '' AND category = '음식' "
-            + "AND REPLACE(name_key, '돈까스', '돈가스') IN (\(marks))", parameters: nameKeys)
+            + "AND \(SpellingVariant.databaseKeyExpression("name_key")) IN (\(marks))", parameters: nameKeys)
     }
 
     func food(id: String) throws -> FoodCatalogItem? {
@@ -157,8 +157,9 @@ private actor FoodCatalogDatabase {
             }
         }
         let priority = "CASE WHEN category = '가공식품' OR brand != '' THEN 2 ELSE priority END"
-        let nameKey = "REPLACE(name_key, '돈까스', '돈가스')"
-        let brandKey = "REPLACE(brand_key, '돈까스', '돈가스')"
+        // 표기 변형(SpellingVariants.json databaseKey, #83)을 맞춘 DB 이름
+        let nameKey = SpellingVariant.databaseKeyExpression("name_key")
+        let brandKey = SpellingVariant.databaseKeyExpression("brand_key")
         let isGeneralFood = "brand = '' AND category != '가공식품'"
         let nutritionKey = ["calories", "carbohydrates", "protein", "fat"]
             .map { "CASE WHEN \(isGeneralFood) THEN NULL ELSE \($0) END" }

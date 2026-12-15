@@ -55,7 +55,7 @@ struct SearchImprovementLogView: View {
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10) {
-                        Text("이 기기에만 남는 기록이에요. 외부로 보내지 않아요. (경우: a 영양정보 못 찾음, b 비슷한 음식 질문, c 이름 다름, d 제안 거절·다른 항목, e 열량 확인)")
+                        Text("이 기기에만 남는 기록이에요. 외부로 보내지 않아요. (경우: a 영양정보 못 찾음, b 가까운 음식 질문, c 이름 다름, d 제안 거절·다른 항목, e 열량 확인, f 종류 기준 추정, g 끝말 묶음 추정)")
                             .font(.pretendardMedium(12))
                             .foregroundStyle(Color.gray03)
                         ForEach(entries.reversed()) { entry in
