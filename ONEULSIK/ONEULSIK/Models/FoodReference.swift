@@ -33,6 +33,10 @@ nonisolated struct FoodReference: Decodable, Sendable {
     /// 대체 항목(선택, 기본 false, #61): 이름과 다른 음식의 자료로 대신 계산한다(예: 옻닭 → 닭백숙).
     /// 같은 음식의 다른 이름(별칭)은 질문 없이 기록하고, 대체는 비슷한 음식 질문으로 확인한다. 결정 메모는 basisNote에 적는다.
     let substitute: Bool?
+    /// 같은 요리의 g 자료로 바꾸지 않음(선택, 기본 false, 2026-12-16 사용자 결정, #85). 참고표가 mL 자료를 가리키면 앱은 보통
+    /// 같은 요리(FoodPortion.sameDishNames)의 g 자료를 대신 쓰는데(AIMealEntryService.gramFood), 켜면 지정 mL 자료와
+    /// 같은 이름 가운데 값을 그대로 쓰고 분량은 국물·면 1g=1mL 규칙(VolumeAsWeight)으로 계산한다. mL 지정 자료에만 쓴다.
+    let keepVolumeRecord: Bool?
 
     nonisolated struct SameNameMedian: Decodable, Sendable {
         let count: Int
@@ -48,6 +52,7 @@ nonisolated struct FoodReference: Decodable, Sendable {
     var allowsBranded: Bool { allowsBrandedProduct == true }
     var isPinned: Bool { pinnedReference == true }
     var isSubstitute: Bool { substitute == true }
+    var keepsVolumeRecord: Bool { keepVolumeRecord == true }
 
     /// 지정 자료에 같은 이름 자료의 가운데 값을 적용한 자료. 지정 자료 그대로가 아니거나(같은 요리 g 자료로 바뀐 경우 등)
     /// 단위가 다르면 그대로 둔다. 이름·출처·분량 정보는 그대로이고 영양값만 바뀐다.
@@ -149,6 +154,13 @@ nonisolated enum FoodReferenceCatalog {
               matching.allSatisfy({ $0.sameNameMedian?.guideSource != nil && $0.sameNameMedian?.calories == first.sameNameMedian?.calories })
         else { return nil }
         return first
+    }
+
+    /// 이 자료를 같은 요리의 g 자료로 바꾸지 않는지(keepVolumeRecord, #85). 입력 이름의 참고표가 이 자료를 가리키면 그 항목, 아니면
+    /// 이 자료를 가리키는 참고표 가운데 하나라도 켜져 있으면 true.
+    static func keepsVolumeRecord(_ food: FoodCatalogItem, name: String) -> Bool {
+        if let named = entry(for: name), named.matches(food) { return named.keepsVolumeRecord }
+        return entries.contains { $0.keepsVolumeRecord && $0.matches(food) }
     }
 
     static func entry(for name: String) -> FoodReference? {

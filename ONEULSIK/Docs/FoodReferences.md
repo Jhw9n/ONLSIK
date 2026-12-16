@@ -118,6 +118,23 @@ L02는 손으로 넣은 참고표 항목만 검사합니다. 어순 별칭(401�
 
 자료집 값을 쓴 기록은 카드 근거 문구가 "영양값은 {자료집 이름} {권(연도)} {음식 이름} 기준", 저장 출처가 "{기관} 「{자료집 이름}」 {권(연도)} · {음식 이름} 영양값 기준"입니다(`GuideBasisText`, #79 [A]). 음식 이름은 `guideSource`에서 읽고, 자료집 형식이 아닌 `guideSource`(예: 미국식 핫도그의 음식 DB 메뉴 가운데 값)는 지금 문구 그대로입니다.
 
+같은 요리의 g 자료로 바꾸지 않음(2026-12-16 사용자 결정, #85): 참고표가 mL 자료를 가리키면 앱은 보통 같은 요리(`FoodPortion.sameDishNames`: 그대로, 순서 뒤집기, 분류어, 괄호)의 g 자료로 바꿔 씁니다(`AIMealEntryService.gramFood`). 항목에 `keepVolumeRecord: true`(기본 false, mL 지정 자료에만)를 두면 바꾸지 않고 지정 mL 자료와 같은 이름 가운데 값(`sameNameMedian`)을 그대로 쓰며, 국물·면이면(VolumeAsWeight) 대표 분량 N g을 N mL로, g로 적은 입력도 같은 숫자의 mL로 계산합니다. 지금 켠 항목은 `잔치국수` 하나입니다(같은 이름 mL 4건 가운데 값 100mL당 64.5kcal, 1그릇 700g → 약 452kcal. 켜지 않으면 분류어 규칙으로 같은 요리인 g 자료 `국수 잔치국수` 100g당 44kcal로 바뀝니다).
+
+자료집 값이 번지는 것 막기(#85): 입력 이름의 참고표가 없으면 앱은 그 DB 자료를 가리키는 참고표의 자료집 값(`guideSource`)을 씁니다(`FoodReferenceCatalog.guideReference`). 자료집 값을 쓰는 참고표가 다른 이름의 DB 자료를 가리키면(예: `한방오리백숙` → `오리백숙` D106, `메밀국수` → `메밀국수 온면` D103), DB 이름 그대로 적은 입력에도 그 값이 번지므로, DB 이름으로 자료집 값 없이 같은 자료를 가리키는 항목(`오리백숙`, `메밀국수 온면`)을 둡니다.
+
+### 외식 영양성분 자료집 원본(SHA-256)
+
+식약처 「외식 영양성분 자료집」 PDF는 저장소에 넣지 않고, 읽을 때 아래 SHA-256으로 같은 파일인지 확인합니다. 2014~2017은 2026-12-16(#85)에 내려받아 계산한 값입니다.
+
+| 연도 | 주소 | 쪽수 | SHA-256 |
+| --- | --- | ---: | --- |
+| 2012(제1권) | https://www.foodsafetykorea.go.kr/upload/mkisna/2012.pdf | 134 | `45d3380c1ebc9836d5454dcb0d07a041d037417a4f90a6b0783c9c59626ffa5d` |
+| 2013(제2권) | https://www.foodsafetykorea.go.kr/upload/mkisna/2013.pdf | 116 | `3dbbf29e58131288efb928367cf71848da78e4876db4874521dcf2dab1716316` |
+| 2014 | https://www.foodsafetykorea.go.kr/upload/mkisna/2014.pdf | 91 | `bc925af2759b7ad75a89ada508803de738dde8b29b69428e72fb525f2b640b75` |
+| 2015(제3권) | https://www.foodsafetykorea.go.kr/upload/mkisna/2015.pdf | 178 | `d47f1cc49f218010bb4df431174908e57eafd859727ebe3960d65ff6e063e650` |
+| 2016(제4권) | https://www.foodsafetykorea.go.kr/upload/mkisna/2016.pdf | 81 | `d74a2979a753324616a4e8ba1b280b7fd1703754583c1d471f6e49b9ae874f5b` |
+| 2017 | https://www.foodsafetykorea.go.kr/upload/mkisna/2017.pdf | 54 | `4ae656a0cca423409f0c00987d94731c5ecbd363edd142b922a17f8f3e422052` |
+
 원본 DB와 기존 기록은 변경하지 않습니다. 검색 시 일반 음식 중복을 정리하는 기준만 최저 열량 우선에서 참조 코드/자료 우선순위 기준으로 변경합니다.
 
 ## 검증 기록

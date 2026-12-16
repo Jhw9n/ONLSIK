@@ -1134,7 +1134,10 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     // g 입력 후보에서 빠져 이름이 비슷한 다른 g 자료(예: 갈치구이 기름)로 간다.
                     let usesGuideGrams = input.unit == "g" && food.amountUnit == "mL" && food.id == reference.referenceID
                         && reference.sameNameMedian?.guideSource != nil && reference.sameNameMedian?.unit == "g"
-                    if usesGuideGrams || candidates(from: [food], input: input).first != nil {
+                    // g로 적은 입력인데 참고표가 keepVolumeRecord(#85)로 국물·면 mL 자료를 그대로 쓰면 그 자료로 1g=1mL 계산한다.
+                    let usesVolumeGrams = input.unit == "g" && reference.keepsVolumeRecord && food.id == reference.referenceID
+                        && Self.acceptsGramsAsVolume(food)
+                    if usesGuideGrams || usesVolumeGrams || candidates(from: [food], input: input).first != nil {
                         if reference.isSubstitute { return try await substituteQuestion(reference, food: food, input: input, items: items, remaining: remaining) }
                         return try await resolveSelection(MealFoodSelection(input: input, food: food, isSimilar: normalized(food.name) != normalized(input.name)), items: items, remaining: remaining)
                     }
@@ -1915,8 +1918,15 @@ final class AIMealEntryService: MealEntryAnalyzing {
 
     /// 참고표가 mL 기준 항목을 가리키고 같은 요리(어순만 다른 이름 포함)의 g 기준 항목이 있으면 g 항목을 쓴다.
     /// 대표 분량(1인분 g)은 g 항목에만 붙기 때문이다. 없으면 참고표 항목 그대로.
+    /// 참고표에 keepVolumeRecord(#85)가 켜져 있으면 바꾸지 않는다.
+    /// 국물·면 mL 자료라 g 입력을 같은 숫자의 mL로 볼 수 있는지(VolumeAsWeight, 대표 분량의 1mL=1g 규칙과 같은 조건).
+    private static func acceptsGramsAsVolume(_ food: FoodCatalogItem) -> Bool {
+        food.amountUnit == "mL" && FoodPortion.representative(for: food, allowsVolumeAsWeight: true)?.isVolumeAsWeight == true
+    }
+
     private func preferredReferenceFood(_ reference: FoodReference, food: FoodCatalogItem) async throws -> FoodCatalogItem {
-        try await gramFood(sameNameAs: food) ?? food
+        if reference.keepsVolumeRecord, reference.matches(food) { return food }
+        return try await gramFood(sameNameAs: food) ?? food
     }
 
     /// mL 기준 항목과 같은 요리이고 분류가 같은 브랜드 없는 g 기준 항목. 없거나 이미 g 항목이면 nil
@@ -2097,7 +2107,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
         let food = FoodReferenceCatalog.guideReference(for: selection.food, name: selection.input.name)?
             .applyingGuideValue(to: selection.food) ?? selection.food
         // 국물·면 mL 항목에 대표 분량을 mL로 쓰기 전에, 같은 요리(어순만 다른 이름 포함)의 g 항목이 있으면 그 항목을 쓴다(g 항목 우선).
+        // 참고표 keepVolumeRecord(#85)가 켜진 자료는 바꾸지 않고 mL 자료에 대표 분량을 mL로 쓴다.
         if selection.portionOverride == nil, !["g", "mL"].contains(selection.input.unit),
+           !FoodReferenceCatalog.keepsVolumeRecord(selection.food, name: selection.input.name),
            FoodPortion.representative(for: food, allowsVolumeAsWeight: true)?.isVolumeAsWeight == true,
            let gram = try await gramFood(sameNameAs: food) {
             return try await makeItem(MealFoodSelection(input: selection.input, food: gram, isSimilar: selection.isSimilar,
@@ -2138,11 +2150,15 @@ final class AIMealEntryService: MealEntryAnalyzing {
         var portionNote: String?
 
         if input.unit == "g" || input.unit == "mL" {
-            guard input.unit == food.amountUnit else { throw MealEntryError.portionUnknown(input.name) }
+            // 참고표 keepVolumeRecord(#85)로 국물·면 mL 자료를 쓰는 g 입력은 1g=1mL로 계산한다(대표 분량과 같은 규칙, VolumeAsWeight).
+            let gramsAsVolume = input.unit == "g" && food.amountUnit == "mL" && Self.acceptsGramsAsVolume(food)
+                && FoodReferenceCatalog.keepsVolumeRecord(selection.food, name: input.name)
+            guard input.unit == food.amountUnit || gramsAsVolume else { throw MealEntryError.portionUnknown(input.name) }
             basis = 1
             count = input.quantity
             unit = input.unit
             origin = .entered
+            if gramsAsVolume { volumeNote = VolumeAsWeight.rule?.displayText }
         } else if DishServing.units.contains(input.unit), let serving = CategoryEstimateCatalog.servingAmount(for: food) {
             // 종류 기준 추정(#63 4b): 1인분·1그릇·1접시는 그 분류 1인분 무게 가운데 값
             basis = serving
