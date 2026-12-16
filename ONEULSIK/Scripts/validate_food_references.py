@@ -105,6 +105,11 @@ def main():
             pinned = entry.get("pinnedReference", False)
             if not isinstance(pinned, bool) or ((pinned or entry["referenceID"] in guide_ids) and "sameNameMedian" in entry):
                 raise ValueError(f"Invalid pinnedReference: {entry['name']}")
+            # 같은 요리의 g 자료로 바꾸지 않음(keepVolumeRecord, 2026-12-16 사용자 결정, #85): true/false만, mL 지정 자료에만 쓴다.
+            # 켜면 앱이 참고표 지정 mL 자료를 같은 요리의 g 자료(gramFood)로 바꾸지 않는다.
+            keep_volume = entry.get("keepVolumeRecord", False)
+            if not isinstance(keep_volume, bool) or (keep_volume and entry["amountUnit"] != "mL"):
+                raise ValueError(f"Invalid keepVolumeRecord: {entry['name']}")
             # 같은 이름 '음식' 자료의 가운데 값(#51, D5): 지정 자료와 이름·기준 단위가 같은 자료로 음식 DB에서 다시 계산해 같아야 한다.
             # 자료집 영양값(2026-12-08 사용자 결정, #55): guideSource가 있는 sameNameMedian은 DB 가운데 값이 아니라 자료집 100당 값이다.
             # 단위가 지정 자료와 같고(지정 자료가 mL이면 자료집 g 값도 허용, #79: 앱이 100g 기준 자료로 바꿔 대표 분량표의 g 제공량으로 계산),
