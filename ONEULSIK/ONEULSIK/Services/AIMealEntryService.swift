@@ -1172,10 +1172,20 @@ final class AIMealEntryService: MealEntryAnalyzing {
             // 종류 질문(KindQuestions.json, #59): 이름·선택지·DB 이름은 데이터에만 둔다.
             if !prefersProducts, let kind = KindQuestionCatalog.entry(for: input.name) {
                 var usedIDs = Set<String>()
-                let options = kind.options.compactMap { option -> MealEntryChoice? in
+                var options: [MealEntryChoice] = []
+                for option in kind.options {
                     let names = Set(option.foodNames.map(normalized))
-                    guard let found = results.first(where: { $0.category == "음식" && $0.brand.isEmpty && $0.amountUnit == "g"
-                        && FoodCatalogQuality.isUsable($0) && names.contains(normalized($0.name)) }) else { return nil }
+                    var found = results.first(where: { $0.category == "음식" && $0.brand.isEmpty && $0.amountUnit == "g"
+                        && FoodCatalogQuality.isUsable($0) && names.contains(normalized($0.name)) })
+                    // 선택지 이름의 참고표가 foodNames 자료를 가리키는데 검색 결과에 그 자료가 없으면(검색 결과 밖이거나 같은 이름의
+                    // 다른 자료가 먼저 나온 경우, 원재료성 식품 등) 참고표 지정 자료를 쓴다(#87, 예: 떡·견과류 종류 질문).
+                    if let titled = FoodReferenceCatalog.entry(for: option.title), names.contains(normalized(titled.referenceName)),
+                       found.map({ !titled.matches($0) }) ?? true,
+                       let food = try await catalog.food(id: titled.referenceID), titled.matches(food), food.brand.isEmpty,
+                       FoodCatalogQuality.isUsable(food) {
+                        found = food
+                    }
+                    guard let found else { continue }
                     // 이 자료를 가리키는 참고표에 자료집 100당 값(sameNameMedian)이 있으면 그 값(참고표 경로와 같게, #45)
                     // 선택지 이름의 참고표가 이 자료를 가리키면 그 항목 값(예: 미국식 핫도그, #61), 아니면 이 자료를 가리키는 첫 참고표
                     let reference = FoodReferenceCatalog.entry(for: option.title).flatMap { $0.matches(found) ? $0 : nil }
@@ -1186,9 +1196,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
                         hasConfirmedPortion: input.hasConfirmedPortion)
                     // 같은 자료를 쓰는 선택지(예: 핫도그 두 종류)는 선택지 id가 겹치지 않게 이름을 붙인다.
                     let id = usedIDs.insert(food.id).inserted ? food.id : "\(food.id)#\(option.title)"
-                    return MealEntryChoice(id: id, title: option.title, items: items,
+                    options.append(MealEntryChoice(id: id, title: option.title, items: items,
                         selection: MealFoodSelection(input: clarified, food: food, isSimilar: true), remainingFoods: remaining,
-                        subtitle: option.subtitle)
+                        subtitle: option.subtitle))
                 }
                 if !options.isEmpty {
                     return .question(MealEntryQuestion(title: kind.title, explanation: kind.explanation, choices: options))
@@ -2213,7 +2223,8 @@ final class AIMealEntryService: MealEntryAnalyzing {
                   let amount = reference.estimatedAmount(for: input.unit, food: food) {
             basis = amount
             count = input.quantity
-            unit = input.unit
+            // 소량(조금)은 다른 경로와 같게 접시로 보여준다(참고표 소량 분량, #87)
+            unit = input.unit == "소량" ? "접시" : input.unit
             origin = .estimated
         } else if let piece = pieceWeight(input, food: food) {
             // 개수 단위 개당 무게(PieceWeights.json, #57 D2). 대표 분량·참고표 분량이 없는 g 기준 일반 음식에만 쓴다.
