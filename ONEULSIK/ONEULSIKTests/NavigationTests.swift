@@ -216,10 +216,12 @@ struct Navigation {
         router.push(.mealEntry, onPop: { probe.reloadCount += 1 }) {
             EntryScreen(probe: probe, onSaved: { probe.reloadCount += 0 })
         }
-        try await wait(upTo: .seconds(5)) { router.routes == [.mealEntry, .foodSearch, .foodQuantity] && probe.completeQuantity != nil }
+        // 대기 시간 5초 → 15초(#87, 2026-12-20): 회귀 케이스가 늘어 전체 테스트 병렬 실행 부하가 클 때만 5초 안에 화면 이동이
+        // 끝나지 않아 실패했다(혼자 실행 3번·main 전체 실행에서는 통과). 기대값·검사 내용은 그대로다.
+        try await wait(upTo: .seconds(15)) { router.routes == [.mealEntry, .foodSearch, .foodQuantity] && probe.completeQuantity != nil }
         let stackBefore = router.routes
         probe.completeQuantity?()
-        try await wait(upTo: .seconds(5)) { router.path.isEmpty && probe.reloadCount > 0 }
+        try await wait(upTo: .seconds(15)) { router.path.isEmpty && probe.reloadCount > 0 }
         try await Task.sleep(for: .milliseconds(500))
         window.isHidden = true
         var failures: [Failure] = []
