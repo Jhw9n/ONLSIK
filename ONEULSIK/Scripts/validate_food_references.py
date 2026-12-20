@@ -56,10 +56,17 @@ def validate_piece_weights(folder, units):
 
 def validate_kind_questions(folder, database):
     """종류 질문 표(KindQuestions.json, #59): 이름·제목·설명·근거가 있고, 선택지가 2개 이상이며,
-    선택지마다 foodNames와 이름(정규화)이 같은 브랜드 없는 g 기준 '음식' 자료가 DB에 있어야 한다. 이름은 겹치지 않는다."""
+    선택지마다 foodNames와 이름(정규화)이 같은 브랜드 없는 g 기준 '음식' 자료가 DB에 있어야 한다. 이름은 겹치지 않는다.
+    또는 선택지 이름의 참고표가 foodNames 중 하나를 가리키는 브랜드 없는 g 기준 자료면 된다(앱이 그 자료를 가져옴, #87 견과류)."""
     entries = json.loads((folder / "KindQuestions.json").read_text())["entries"]
     foods = {normalized(row[0]) for row in database.execute(
         "SELECT name FROM foods WHERE brand = '' AND category = '음식' AND basis_unit = 'g'")}
+    referenced = {}
+    for reference in json.loads((folder / "FoodReferences.json").read_text()):
+        row = database.execute("SELECT name FROM foods WHERE id = ? AND brand = '' AND basis_unit = 'g'", (reference["referenceID"],)).fetchone()
+        if row:
+            for name in [reference["name"]] + reference["aliases"]:
+                referenced.setdefault(normalized(name), normalized(row[0]))
     seen = set()
     for entry in entries:
         options = entry.get("options", [])
@@ -70,7 +77,8 @@ def validate_kind_questions(folder, database):
         seen.add(key)
         for option in options:
             names = option.get("foodNames") or []
-            if not str(option.get("title", "")).strip() or not names or not any(normalized(name) in foods for name in names):
+            by_reference = referenced.get(normalized(option.get("title", ""))) in {normalized(name) for name in names}
+            if not str(option.get("title", "")).strip() or not names or not (by_reference or any(normalized(name) in foods for name in names)):
                 raise ValueError(f"Invalid kind question option: {entry.get('name')} {option.get('title')}")
     return len(entries)
 
@@ -152,8 +160,9 @@ def main():
                 if (not re.search(r"\d{4}-\d{2}-\d{2}", note) or "결정" not in note or "대체" not in note
                         or normalized(entry["name"]) == normalized(entry["referenceName"])):
                     raise ValueError(f"Substitute without decision note: {entry['name']}")
+            # 소량(조금·약간)은 개수 단위가 아니라 portion_units에서 뺐지만, 참고표가 그 음식의 '조금' 분량을 정할 때는 쓴다(#87, 예: 견과류 30g).
             for unit, amount in entry.get("estimatedPortions", {}).items():
-                if unit not in portion_units or not isinstance(amount, (int, float)) or not math.isfinite(amount) or not 0.1 <= amount <= 5000:
+                if unit not in portion_units | {"소량"} or not isinstance(amount, (int, float)) or not math.isfinite(amount) or not 0.1 <= amount <= 5000:
                     raise ValueError(f"Invalid estimated portion: {entry['name']}")
             # 1인분으로 볼 포장 단위(servingPackageUnits, #57): 앱 단위이고, estimatedPortions에 인분이 있어야 한다.
             serving_units = entry.get("servingPackageUnits", [])
