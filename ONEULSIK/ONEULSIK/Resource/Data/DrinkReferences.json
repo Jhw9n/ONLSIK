@@ -152,6 +152,74 @@
         { "unit": "잔", "milliliters": 200, "source": "대한당뇨병학회 식품교환표 우유군 1교환단위 200mL" },
         { "unit": "컵", "milliliters": 200, "source": "대한당뇨병학회 식품교환표 우유군 1교환단위 200mL" }
       ]
+    },
+    {
+      "name": "사이다",
+      "aliases": [],
+      "matchesSuffix": false,
+      "productNames": [],
+      "referenceID": "RDA-P0090030009a",
+      "referenceName": "탄산 음료, 사이다",
+      "defaultUnit": "캔",
+      "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 이름만 적은 사이다는 1캔(콜라와 같은 방식). 영양값은 지금처럼 농진청 '탄산 음료, 사이다'(100g당 40kcal, 1mL=1g) → 142kcal. 캔 355mL는 음식 DB 가공식품 스프라이트(코카콜라음료 P109-401040100-0955·대경사과원예농협 P109-401040100-1097) 1캔 포장량 355mL. 1잔은 넣지 않았다.",
+      "containers": [
+        { "unit": "캔", "milliliters": 355, "source": "음식 DB 가공식품 스프라이트(P109-401040100-0955·P109-401040100-1097) 1캔 포장량 355mL" }
+      ]
+    },
+    {
+      "name": "오렌지주스",
+      "aliases": [],
+      "matchesSuffix": false,
+      "productNames": [],
+      "referenceID": "RDA-H0720000009a",
+      "referenceName": "오렌지 주스",
+      "defaultUnit": "잔",
+      "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 이름만 적은 오렌지주스는 1잔. 영양값은 지금처럼 농진청 '오렌지 주스'(100g당 36kcal, 1mL=1g) → 72kcal. 1잔 200mL는 가공식품 DB '1회 섭취참고량' 열의 과·채주스 200mL(식품등의 표시기준 원문과 대조하지 못함). 단품 제품 델몬트오렌지100(P109-302030200-5711)도 200mL.",
+      "containers": [
+        { "unit": "잔", "milliliters": 200, "source": "가공식품 DB 1회 섭취참고량 열 과·채주스 200mL" },
+        { "unit": "컵", "milliliters": 200, "source": "가공식품 DB 1회 섭취참고량 열 과·채주스 200mL" }
+      ]
+    },
+    {
+      "name": "위스키",
+      "aliases": [],
+      "matchesSuffix": false,
+      "productNames": [],
+      "referenceID": "RDA-Q0120001639a",
+      "referenceName": "증류주, 위스키, 알코올 40%",
+      "defaultUnit": "잔",
+      "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 이름만 적은 위스키는 1잔. 영양값은 지금처럼 농진청 '증류주, 위스키, 알코올 40%'(100g당 284kcal, 1mL=1g) → 85kcal. 1잔 30mL는 국가암정보센터 알코올 섭취량 자가진단표의 양주 1잔 30mL·40%(위스키라는 말은 없고 양주 항목).",
+      "containers": [
+        { "unit": "잔", "milliliters": 30, "source": "https://www.cancer.go.kr/lay1/S1T231C233/contents.do" }
+      ]
+    },
+    {
+      "name": "유자차",
+      "aliases": [],
+      "matchesSuffix": false,
+      "productNames": [],
+      "referenceID": "RDA-O023000235Pa",
+      "referenceName": "유자차, 고형물 포함",
+      "defaultUnit": "잔",
+      "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 이름만 적은 유자차는 1잔. 영양값은 지금처럼 농진청 '유자차, 고형물 포함'(100g당 73kcal, 1mL=1g) → 259kcal. 1잔 355mL는 카페 음료 1잔 355mL 내부 기준(#39, 카페라떼와 같음).",
+      "containers": [
+        { "unit": "잔", "milliliters": 355, "source": "내부 기준: 카페 음료 1잔 355mL (#39, 2026-11-23 결정)" },
+        { "unit": "컵", "milliliters": 355, "source": "내부 기준: 카페 음료 1잔 355mL (#39, 2026-11-23 결정)" }
+      ]
+    },
+    {
+      "name": "밀크티",
+      "aliases": [],
+      "matchesSuffix": false,
+      "productNames": [],
+      "referenceID": "D320-731060000-0001",
+      "referenceName": "밀크티 블랙",
+      "defaultUnit": "잔",
+      "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 이름만 적은 밀크티는 1잔. 영양값은 지금처럼 음식 DB '밀크티 블랙'(100g당 49kcal, 1mL=1g) → 174kcal. 1잔 355mL는 카페 음료 1잔 355mL 내부 기준(#39, 카페라떼와 같음).",
+      "containers": [
+        { "unit": "잔", "milliliters": 355, "source": "내부 기준: 카페 음료 1잔 355mL (#39, 2026-11-23 결정)" },
+        { "unit": "컵", "milliliters": 355, "source": "내부 기준: 카페 음료 1잔 355mL (#39, 2026-11-23 결정)" }
+      ]
     }
   ]
 }

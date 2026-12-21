@@ -93,6 +93,7 @@ def main():
     aliases = {}
     with sqlite3.connect(f"file:{folder / 'FoodCatalog.sqlite'}?mode=ro", uri=True) as database:
         database.row_factory = sqlite3.Row
+        processed = None  # 정규화한 이름 → 가공식품 자료(같은 이름 업체 제품 가운데 값 검사에서 처음 한 번만 만든다)
         for entry in entries:
             row = database.execute("SELECT * FROM foods WHERE id = ?", (entry["referenceID"],)).fetchone()
             if row is None:
@@ -136,6 +137,27 @@ def main():
                 expected_entry = next((item for item in build_suffix()[0] if item["name"] == entry["name"]), None)
                 if expected_entry is None or entry != expected_entry or entry.get("allowsBrandedProduct") is not True:
                     raise ValueError(f"Invalid suffix product median: {entry['name']}")
+            elif "sameNameMedian" in entry and entry.get("allowsBrandedProduct") is True and row["category"] == "가공식품":
+                # 같은 이름 업체 제품 묶음의 가운데 값(#89, 예: 에그타르트): 앱 검색 경로의 같은 이름 제품 가운데 값
+                # (AIMealEntryService.medianSameNameProduct)과 같은 규칙으로 다시 계산해 같아야 한다. 이름이 항목 이름과 같은(정규화) 가공식품,
+                # 많은 단위(g·mL, 같으면 g) 묶음을 100당 열량·식품코드 순으로 정렬해 홀수면 가운데, 짝수면 가운데 둘의 평균.
+                # count는 두 단위를 합친 같은 이름 제품 수, 지정 자료는 가운데(짝수면 낮은 쪽) 제품, ids는 값에 쓴 제품.
+                if processed is None:
+                    processed = {}
+                    for item in database.execute("SELECT * FROM foods WHERE category = '가공식품'"):
+                        processed.setdefault(normalized(item["name"]), []).append(item)
+                same = processed.get(normalized(entry["name"]), [])
+                grams = [item for item in same if item["basis_unit"] == "g"]
+                milliliters = [item for item in same if item["basis_unit"] == "mL"]
+                ordered = sorted(milliliters if len(milliliters) > len(grams) else grams, key=lambda item: (item["calories"], item["id"]))
+                lower = (len(ordered) - 1) // 2
+                picked = ordered[lower:lower + 2] if len(ordered) % 2 == 0 else ordered[lower:lower + 1]
+                median = entry["sameNameMedian"]
+                if (len(same) < 2 or not picked or picked[0]["id"] != entry["referenceID"] or median["unit"] != entry["amountUnit"]
+                        or median["count"] != len(same) or median.get("ids") != [item["id"] for item in picked]
+                        or any(abs(median[column] - round(sum(item[column] for item in picked) / len(picked), 4)) > 1e-6
+                               for column in ("calories", "carbohydrates", "protein", "fat"))):
+                    raise ValueError(f"Invalid same-name product median: {entry['name']}")
             elif "sameNameMedian" in entry:
                 same = database.execute(
                     "SELECT * FROM foods WHERE category = '음식' AND brand = '' AND name = ? AND basis_unit = ?",

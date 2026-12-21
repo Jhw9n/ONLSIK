@@ -37,7 +37,12 @@ nonisolated enum ProductBasisText {
 
     /// 같은 이름 제품 N개의 가운데 값(가운데 두 제품 평균) 기준 문구
     static func median(count: Int) -> String {
-        note("같은 이름 제품 \(count)개 가운데 값")
+        note(sameNameMedianBasis(count: count))
+    }
+
+    /// 같은 이름 제품 N개의 가운데 값 근거(카드 안내·저장 출처에 함께 쓰는 부분). 예: "같은 이름 제품 48개 가운데 값"
+    static func sameNameMedianBasis(count: Int) -> String {
+        "같은 이름 제품 \(count)개 가운데 값"
     }
 
     /// 이름이 음식으로 끝나는 업체 제품 N개의 가운데 값 기준 문구(참고표 생성 항목, #65). 예: "이름이 '컵밥'으로 끝나는 제품 60개 가운데 값"
