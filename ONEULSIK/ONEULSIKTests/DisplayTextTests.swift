@@ -128,6 +128,8 @@ struct InputUnitDisplayTests {
         ("U01", "쭈꾸미볶음 1인분", "쭈꾸미볶음", "인분", 200.0, "대표 분량 1접시 기준"),
         ("U02", "쭈꾸미볶음 1접시", "쭈꾸미볶음", "접시", 200.0, ""),
         ("U03", "삼겹살구이 1인분", "삼겹살구이", "인분", 130.0, ""),
+        // 참고표에 '조금' 분량을 따로 적은 볶은 견과류는 그 1회 양이라 "1인분(30g)"으로 보인다(#89, 이전 "1접시(30g)")
+        ("U04", "견과류 조금", "견과류", "인분", 30.0, ""),
     ])
     func unit(_ id: String, _ input: String, _ food: String, _ unit: String, _ grams: Double, _ note: String) async throws {
         let script = MealCase.LLM(food: food, brand: nil, portion: .init(amount: 300, unit: nil), pick: nil, estimate: nil)
