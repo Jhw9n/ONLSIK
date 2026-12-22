@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 /// Scripts/run_tests.sh가 보고서를 만들 수 있도록 케이스별 결과를 JSON Lines로 남긴다.
 /// 경로는 xcodebuild에 TEST_RUNNER_ONEULSIK_REPORT_FILE로 전달된다. 값이 없으면 기록하지 않는다.
@@ -17,6 +18,8 @@ enum TestResultRecorder {
         let reasons: [String]
         /// 통과해도 보고서에 남길 내용(L03 원인별 목록 등). 없으면 빈 배열
         let details: [String]
+        /// 이 기록을 남긴 테스트 함수(xcresult의 nodeIdentifier와 같은 형식). 보고서 개수를 실제 테스트 수와 맞춰 볼 때 쓴다(#93).
+        var test: String? = Test.current?.id.nameComponents.joined(separator: "/")
     }
 
     static func record(_ record: Record) {
