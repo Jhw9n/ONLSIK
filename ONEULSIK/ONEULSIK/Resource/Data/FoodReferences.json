@@ -7369,5 +7369,409 @@
         "D302-074000000-0002"
       ]
     }
+  },
+  {
+    "name": "청국장",
+    "aliases": [],
+    "referenceID": "D106-297000000-0001",
+    "referenceName": "청국장찌개",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 400,
+      "그릇": 400
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): '청국장'만 적으면 장(농진청 청국장 100g당 217kcal)이 아니라 음식 DB 청국장찌개(100g당 47kcal)로 기록한다. 1인분 400g은 음식 DB 찌개 1인분 규칙(DishServings, 찌개 400g)과 식약처 「외식 영양성분 자료집」 제1권(2012) 청국장찌개 1인분 400g → 188kcal"
+  },
+  {
+    "name": "항정살",
+    "aliases": [],
+    "referenceID": "RDA-I014000D780a",
+    "referenceName": "돼지고기, 앞다리(항정살), 생것",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "인분": 170
+    },
+    "displayText": "항정살 1인분은 조리 전 생고기 170g, 생것 영양값 기준으로 계산해요. 굽는 동안 빠지는 기름은 반영하지 않아요",
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 항정살은 농진청 돼지고기, 앞다리(항정살), 생것(100g당 307kcal). 1인분 170g은 사용자 결정 내부 기준(2026-12-21), 목살·삼겹살 내부 기준(조리 전 생고기 170g)과 같다 → 522kcal"
+  },
+  {
+    "name": "차돌박이",
+    "aliases": [],
+    "referenceID": "RDA-I027008F030a",
+    "referenceName": "소고기, 한우(2등급), 양지(차돌박이), 생것",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "인분": 170
+    },
+    "displayText": "차돌박이 1인분은 조리 전 생고기 170g, 생것 영양값 기준으로 계산해요. 굽는 동안 빠지는 기름은 반영하지 않아요",
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 차돌박이는 농진청 소고기, 한우(2등급), 양지(차돌박이), 생것(100g당 326kcal). 등급별 생것 자료(1++ 342·1+ 484·1 408·2 326) 가운데 사용자가 2등급을 정했다. 1인분 170g은 사용자 결정 내부 기준(2026-12-21)(목살·삼겹살과 같은 생고기 170g) → 554kcal. 12-18 점검에서는 차돌박이구이(100g당 488) 100g이었다"
+  },
+  {
+    "name": "막창",
+    "aliases": [],
+    "referenceID": "D308-378120000-0001",
+    "referenceName": "막창구이 소고기",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 170
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 막창은 음식 DB 막창구이 소고기(100g당 358kcal). 1인분 170g은 사용자 결정 내부 기준(2026-12-21)(고기 1인분 170g과 같은 값) → 609kcal"
+  },
+  {
+    "name": "김말이",
+    "aliases": [],
+    "referenceID": "D312-541000000-0001",
+    "referenceName": "김말이튀김",
+    "amountUnit": "g",
+    "source": "농촌진흥청(국가표준식품성분표)",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 100,
+      "개": 50
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 김말이는 음식 DB 김말이튀김. 1인분 100g·1개 50g은 식약처 「외식 영양성분 자료집」 제1권(2012) 김말이튀김 1회 약 2개 100g. 영양값은 같은 이름 자료 가운데 값(D5, apply가 계산)",
+    "sameNameMedian": {
+      "count": 2,
+      "unit": "g",
+      "calories": 220.0,
+      "carbohydrates": 31.81,
+      "protein": 2.165,
+      "fat": 9.33,
+      "ids": [
+        "D312-541000000-0001",
+        "D312-541000000-0002"
+      ]
+    }
+  },
+  {
+    "name": "어묵",
+    "aliases": [],
+    "referenceID": "RDA-K8000000009j",
+    "referenceName": "어묵",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "인분": 30
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 어묵은 농진청 어묵(100g당 169kcal). 1인분 30g은 가공식품 DB '1회 섭취참고량' 열의 어묵 30g(식품등의 표시기준 원문과 대조하지 못함) → 51kcal. '1개'(꼬치 어묵 1개)는 무게 근거가 없어 지금처럼 수량 질문"
+  },
+  {
+    "name": "순살치킨",
+    "aliases": [],
+    "referenceID": "D312-549110000-0004",
+    "referenceName": "닭튀김 간편조리세트 순살",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "allowsBrandedProduct": true,
+    "estimatedPortions": {
+      "마리": 500
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 순살치킨은 음식 DB 닭튀김 간편조리세트 순살(가마치통닭, 100g당 332kcal). 일반 순살치킨 자료가 없어 치킨 집 자료를 쓴다. 1마리 500g은 사용자 결정 내부 기준(2026-12-21): 치킨 집 순살 3곳(롯데리아 순살치킨 풀팩 487g, 교촌 간장양념치킨 순살 522·564g, BHC 시즈닝치킨 치즈맛 순살 527g, 음식 DB 식품중량) → 1,660kcal"
+  },
+  {
+    "name": "반반치킨",
+    "aliases": [],
+    "referenceID": "D312-549000000-0001",
+    "referenceName": "닭튀김",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "마리": 750
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 반반치킨은 '치킨'만 적었을 때와 같은 음식 DB 닭튀김(참고표 후라이드치킨 항목과 같은 자료)으로 기록한다(한 항목으로 기록하는 지금 치킨 처리 방식). 1마리 750g은 사용자 결정 내부 기준(2026-12-21): 참고표 후라이드치킨 1마리 700g과 양념치킨 1마리 800g(#39 내부 기준)의 가운데"
+  },
+  {
+    "name": "떡꼬치",
+    "aliases": [],
+    "referenceID": "P101-501000500-2224",
+    "referenceName": "떡꼬치",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-09-29",
+    "category": "가공식품",
+    "allowsBrandedProduct": true,
+    "estimatedPortions": {
+      "인분": 100,
+      "개": 100,
+      "꼬치": 100
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 떡꼬치는 지금처럼 같은 이름 가공품 4개의 가운데 값(가운데 두 제품 평균, 100g당 209kcal, sameNameMedian은 손으로 적고 FoodReferenceOverrides.json medianExcluded). 1인분·1개 100g은 가공식품 DB '1회 섭취참고량' 열의 떡류 100g과 단품 제품(대자연식품 떡꼬치) 100g. '떡꼬치 1개'는 꼬치 음식 규칙으로 1꼬치로 읽히므로(MealInputGrounding) 1꼬치도 100g",
+    "sameNameMedian": {
+      "count": 4,
+      "unit": "g",
+      "calories": 209.0,
+      "carbohydrates": 47.8,
+      "protein": 2.7,
+      "fat": 0.3,
+      "ids": [
+        "P101-501000500-2224",
+        "P101-501000500-3985"
+      ]
+    }
+  },
+  {
+    "name": "훠궈",
+    "aliases": [],
+    "referenceID": "D306-303180000-0001",
+    "referenceName": "훠궈 소고기",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 500
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 훠궈는 음식 DB 훠궈 소고기(100g당 93kcal). 1인분 500g은 사용자 결정 내부 기준(2026-12-21)(자료집·DB 1인분·제품 근거 없음) → 465kcal"
+  },
+  {
+    "name": "분짜",
+    "aliases": [],
+    "referenceID": "D303-156000000-0001",
+    "referenceName": "분짜",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 450
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 분짜는 음식 DB 분짜(100g당 136kcal). 1인분 450g은 사용자 결정 내부 기준(2026-12-21)(자료집·DB 1인분·제품 근거 없음) → 612kcal"
+  },
+  {
+    "name": "팟타이",
+    "aliases": [],
+    "referenceID": "D303-177000000-0002",
+    "referenceName": "팟타이",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 280
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 팟타이는 음식 DB 팟타이(100g당 146kcal, 원본 식품중량 100g은 영양 기준량이라 1인분 근거가 아님). 1인분 280g은 단품 제품(가공식품 DB 팟타이 280g 1건)을 바탕으로 한 사용자 결정 내부 기준(2026-12-21) → 409kcal"
+  },
+  {
+    "name": "초코케이크",
+    "aliases": [],
+    "referenceID": "D302-110310000-0001",
+    "referenceName": "케이크 초콜릿케이크",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-08-28",
+    "estimatedPortions": {
+      "인분": 100
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 초코케이크는 음식 DB 케이크 초콜릿케이크(100g당 420kcal, 대표 자료 지정 표의 자료집 값)로 기록한다. 1인분 100g은 식약처 「외식 영양성분 자료집」 제2권(2013) 초콜릿케이크 1인분(약 1/4조각) 100g → 420kcal. 12-18 점검에서는 숲 제품 100g이었다"
+  },
+  {
+    "name": "크루아상",
+    "aliases": [
+      "크로와상"
+    ],
+    "referenceID": "RDA-A0210170009a",
+    "referenceName": "빵, 크루아상",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "개": 70
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 크루아상은 농진청 빵, 크루아상(100g당 457kcal). 1개 70g은 가공식품 DB '1회 섭취참고량' 열의 빵류 70g(단품 제품 45~80g) → 320kcal"
+  },
+  {
+    "name": "와플",
+    "aliases": [],
+    "referenceID": "RDA-A0210250009a",
+    "referenceName": "빵, 와플",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "개": 70
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 와플은 농진청 빵, 와플(100g당 291kcal). 1개 70g은 가공식품 DB '1회 섭취참고량' 열의 빵류 70g → 204kcal"
+  },
+  {
+    "name": "쿠키",
+    "aliases": [],
+    "referenceID": "RDA-A0170140299a",
+    "referenceName": "과자, 쿠키, 버터",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "인분": 30,
+      "개": 30
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 쿠키는 농진청 과자, 쿠키, 버터(100g당 512kcal). 1인분 30g은 가공식품 DB '1회 섭취참고량' 열의 과자 30g, 1개 30g은 사용자 결정 내부 기준(2026-12-21) → 154kcal"
+  },
+  {
+    "name": "감자칩",
+    "aliases": [],
+    "referenceID": "RDA-B0020010009j",
+    "referenceName": "감자 과자, 감자칩, 튀긴것",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "인분": 30
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 감자칩은 농진청 감자 과자, 감자칩, 튀긴것(100g당 536kcal). 시판 감자칩은 대부분 튀긴 것이라 구운것(첫 선택지, 469kcal) 대신 튀긴것. 1인분 30g은 가공식품 DB '1회 섭취참고량' 열의 과자 30g → 161kcal. '감자칩 1봉지'는 지금처럼 제품(제품을 찾는 입력은 이 항목을 쓰지 않음)"
+  },
+  {
+    "name": "요거트",
+    "aliases": [],
+    "referenceID": "RDA-M0080042339a",
+    "referenceName": "요구르트, 호상, 플레인",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "인분": 100,
+      "개": 100
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 요거트는 농진청 요구르트, 호상, 플레인(100g당 86kcal). 떠먹는 요거트로 본다. 1인분·1개 100g은 가공식품 DB '1회 섭취참고량' 열의 농후발효유 호상 100g → 86kcal. 12-18 점검에서는 업체 제품 질문(테이트 100g 138kcal)이었다"
+  },
+  {
+    "name": "꼬마김밥",
+    "aliases": [],
+    "referenceID": "P123-203020200-0058",
+    "referenceName": "꼬마김밥",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-09-29",
+    "category": "가공식품",
+    "allowsBrandedProduct": true,
+    "estimatedPortions": {
+      "인분": 210,
+      "줄": 60
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 꼬마김밥은 지금처럼 같은 이름 가공품 6개의 가운데 값(가운데 두 제품 평균, 100g당 153kcal, sameNameMedian은 손으로 적고 medianExcluded). 1인분 210g은 가공식품 DB '1회 섭취참고량' 열의 김밥류 210g, 1줄 60g은 사용자 결정 내부 기준(2026-12-21) → 1인분 321kcal",
+    "sameNameMedian": {
+      "count": 6,
+      "unit": "g",
+      "calories": 153.0,
+      "carbohydrates": 27.22,
+      "protein": 3.44,
+      "fat": 3.345,
+      "ids": [
+        "P123-203020200-0058",
+        "P123-203020200-1932"
+      ]
+    }
+  },
+  {
+    "name": "에그타르트",
+    "aliases": [],
+    "referenceID": "P101-412000400-0272",
+    "referenceName": "에그타르트",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-09-29",
+    "category": "가공식품",
+    "allowsBrandedProduct": true,
+    "estimatedPortions": {
+      "개": 60
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 에그타르트는 지금처럼 같은 이름 가공품 48개의 가운데 값(가운데 두 제품 평균, 100g당 320.5kcal, sameNameMedian은 손으로 적고 medianExcluded). 1개 60g은 단품 제품 무게의 최빈값(45~70g 단품 가운데 60g이 가장 많음). 12-18 점검에서는 기준 제품의 포장 300g(여러 개 묶음)이 쓰여 962kcal였다 → 192kcal",
+    "sameNameMedian": {
+      "count": 48,
+      "unit": "g",
+      "calories": 320.5,
+      "carbohydrates": 32.165,
+      "protein": 4.5,
+      "fat": 20.665,
+      "ids": [
+        "P101-412000400-0272",
+        "P101-412000400-0862"
+      ]
+    }
+  },
+  {
+    "name": "딸기라떼",
+    "aliases": [],
+    "referenceID": "P109-801080100-4349",
+    "referenceName": "딸기라떼",
+    "amountUnit": "g",
+    "source": "식품의약품안전처",
+    "sourceDate": "2026-09-29",
+    "category": "가공식품",
+    "allowsBrandedProduct": true,
+    "estimatedPortions": {
+      "잔": 355,
+      "컵": 355
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 딸기라떼는 지금처럼 같은 이름 가공품 g 자료 2개의 평균(100g당 78.5kcal, sameNameMedian은 손으로 적고 medianExcluded). 1잔 355mL는 카페 음료 내부 기준(#39, 카페라떼와 같음, 1mL=1g) → 279kcal",
+    "sameNameMedian": {
+      "count": 3,
+      "unit": "g",
+      "calories": 78.5,
+      "carbohydrates": 19.0,
+      "protein": 0.305,
+      "fat": 0.11,
+      "ids": [
+        "P109-801080100-4349",
+        "P116-701070100-0311"
+      ]
+    }
+  },
+  {
+    "name": "아이스크림 바",
+    "aliases": [],
+    "referenceID": "RDA-M0060001399a",
+    "referenceName": "아이스크림, 바닐라맛",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "개": 75
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 아이스크림 종류 질문 선택지. 종류별 일반 자료(바·콘·컵 각각의 RDA·음식 DB 자료)가 없어 농진청 아이스크림, 바닐라맛(100g당 179kcal)을 쓴다(빙과 딸기·초콜릿맛은 맛이 정해진 자료, 소프트 아이스크림은 콘 제품과 다름, 썬대는 제품 메뉴라 쓰지 않음). 1개 75g은 사용자 결정 내부 기준(2026-12-21)(바 제품 70~90mL를 1mL=1g으로) → 134kcal"
+  },
+  {
+    "name": "아이스크림 콘",
+    "aliases": [],
+    "referenceID": "RDA-M0060001399a",
+    "referenceName": "아이스크림, 바닐라맛",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "개": 160
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 아이스크림 종류 질문 선택지. 종류별 일반 자료(바·콘·컵 각각의 RDA·음식 DB 자료)가 없어 농진청 아이스크림, 바닐라맛(100g당 179kcal)을 쓴다(빙과 딸기·초콜릿맛은 맛이 정해진 자료, 소프트 아이스크림은 콘 제품과 다름, 썬대는 제품 메뉴라 쓰지 않음). 1개 160g은 사용자 결정 내부 기준(2026-12-21)(콘 제품 150~170mL를 1mL=1g으로) → 286kcal"
+  },
+  {
+    "name": "아이스크림 컵",
+    "aliases": [],
+    "referenceID": "RDA-M0060001399a",
+    "referenceName": "아이스크림, 바닐라맛",
+    "amountUnit": "g",
+    "source": "농촌진흥청 국가표준식품성분 DB 10.4 (2026)",
+    "sourceDate": "2026-04-28",
+    "category": "원재료성 식품",
+    "estimatedPortions": {
+      "개": 150
+    },
+    "basisNote": "2026-12-21 사용자 결정(#89, 전시 입력 점검 12-18 수량 없는 입력 100g 기록): 아이스크림 종류 질문 선택지. 종류별 일반 자료(바·콘·컵 각각의 RDA·음식 DB 자료)가 없어 농진청 아이스크림, 바닐라맛(100g당 179kcal)을 쓴다(빙과 딸기·초콜릿맛은 맛이 정해진 자료, 소프트 아이스크림은 콘 제품과 다름, 썬대는 제품 메뉴라 쓰지 않음). 1개 150g은 사용자 결정 내부 기준(2026-12-21)(배스킨라빈스 컵·카페 2스쿱 기준) → 268kcal"
   }
 ]

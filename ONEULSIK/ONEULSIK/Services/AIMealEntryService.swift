@@ -1191,9 +1191,12 @@ final class AIMealEntryService: MealEntryAnalyzing {
                     let reference = FoodReferenceCatalog.entry(for: option.title).flatMap { $0.matches(found) ? $0 : nil }
                         ?? FoodReferenceCatalog.entries.first(where: { $0.matches(found) })
                     let food = reference?.applyingSameNameMedian(to: found) ?? found
+                    // 수량·단위를 적지 않은 입력이면 선택지 이름의 참고표 단위 규칙을 따른다(#89: 인분 값 없이 1개 무게만 있는
+                    // 아이스크림 바·콘·컵은 1개). 지금까지의 선택지(떡·견과류·핫도그·돼지갈비)는 모두 인분 값이 있어 그대로 1인분이다.
+                    // 카드의 "수량이 없어서 … 가정했어요" 안내는 지금처럼 붙이지 않는다(omittedQuantity는 넘기지 않음).
                     let clarified = MealFoodInput(name: option.title, sourceText: input.sourceText, quantity: input.quantity,
                         unit: input.unit, brand: "", details: input.details, isSideDish: input.isSideDish,
-                        hasConfirmedPortion: input.hasConfirmedPortion)
+                        hasConfirmedPortion: input.hasConfirmedPortion, omittedUnit: input.omittedUnit || input.omittedQuantity)
                     // 같은 자료를 쓰는 선택지(예: 핫도그 두 종류)는 선택지 id가 겹치지 않게 이름을 붙인다.
                     let id = usedIDs.insert(food.id).inserted ? food.id : "\(food.id)#\(option.title)"
                     options.append(MealEntryChoice(id: id, title: option.title, items: items,
@@ -1852,10 +1855,15 @@ final class AIMealEntryService: MealEntryAnalyzing {
         } else {
             return amountQuestion(input, items: items, remaining: remaining)
         }
-        // 이름이 음식으로 끝나는 업체 제품 묶음의 가운데 값(sameNameMedian, #65)이 있으면 지정 제품 대신 그 값을 쓴다.
-        let suffixMedian = reference.sameNameMedian.flatMap { $0.guideSource == nil ? $0 : nil }
-        let valued = suffixMedian == nil ? food : reference.applyingSameNameMedian(to: food)
-        let basis = suffixMedian.map { ProductBasisText.suffixMedianBasis(name: reference.name, count: $0.count) }
+        // 업체 제품 묶음의 가운데 값(sameNameMedian)이 있으면 지정 제품 대신 그 값을 쓴다. 이름이 음식으로 끝나는 제품 묶음(#65)과
+        // 같은 이름 제품 묶음(#89, 예: 에그타르트 — 검색 경로의 같은 이름 제품 가운데 값과 같은 값을 손으로 적음)은 근거 문구만 다르다.
+        let productMedian = reference.sameNameMedian.flatMap { $0.guideSource == nil ? $0 : nil }
+        let valued = productMedian == nil ? food : reference.applyingSameNameMedian(to: food)
+        let basis = productMedian.map { median in
+            reference.isSuffixProductMedian
+                ? ProductBasisText.suffixMedianBasis(name: reference.name, count: median.count)
+                : ProductBasisText.sameNameMedianBasis(count: median.count)
+        }
         let adjusted = FoodCatalogItem(id: food.id, name: input.name, servingUnit: input.unit,
             servingGrams: food.amountUnit == "g" ? amount : 0, nutrition: valued.nutrition(for: amount / food.baseAmount),
             servingMilliliters: food.amountUnit == "mL" ? amount : 0, brand: "",
@@ -2223,8 +2231,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
                   let amount = reference.estimatedAmount(for: input.unit, food: food) {
             basis = amount
             count = input.quantity
-            // 소량(조금)은 다른 경로와 같게 접시로 보여준다(참고표 소량 분량, #87)
-            unit = input.unit == "소량" ? "접시" : input.unit
+            // 참고표에 소량(조금) 분량을 따로 적은 음식(볶은 견과류, #87)은 그 1회 양이라 인분으로 보여준다(#89, "1인분(30g)").
+            // 반찬 '조금'(대표 소량)과 AI 추정 경로의 '접시' 표시는 그대로다.
+            unit = input.unit == "소량" ? "인분" : input.unit
             origin = .estimated
         } else if let piece = pieceWeight(input, food: food) {
             // 개수 단위 개당 무게(PieceWeights.json, #57 D2). 대표 분량·참고표 분량이 없는 g 기준 일반 음식에만 쓴다.

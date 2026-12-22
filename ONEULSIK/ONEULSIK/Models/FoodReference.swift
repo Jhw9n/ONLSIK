@@ -53,6 +53,9 @@ nonisolated struct FoodReference: Decodable, Sendable {
     var isPinned: Bool { pinnedReference == true }
     var isSubstitute: Bool { substitute == true }
     var keepsVolumeRecord: Bool { keepVolumeRecord == true }
+    /// 이름이 음식으로 끝나는 업체 제품 묶음의 가운데 값 항목(#65, Scripts/build_suffix_product_references.py가 만든 항목).
+    /// 그 밖의 업체 제품 sameNameMedian은 같은 이름 제품 묶음의 가운데 값이다(#89). 생성 스크립트들과 같은 basisNote 머리말로 구분한다.
+    var isSuffixProductMedian: Bool { basisNote?.hasPrefix("제품 이름 끝말 가운데 값(#65)") == true }
 
     /// 지정 자료에 같은 이름 자료의 가운데 값을 적용한 자료. 지정 자료 그대로가 아니거나(같은 요리 g 자료로 바뀐 경우 등)
     /// 단위가 다르면 그대로 둔다. 이름·출처·분량 정보는 그대로이고 영양값만 바뀐다.
