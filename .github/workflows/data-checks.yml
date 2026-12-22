@@ -1,0 +1,88 @@
+# 음식 데이터 스크립트 검사(#91). 앱 빌드·시뮬레이터 테스트·평가는 하지 않는다.
+#
+# 아래 검사는 저장소 밖 원본 파일이 필요해서 CI에서 빼고 로컬에서 돌림(명령: ONEULSIK/Docs/TestingWorkflow.md 6절)
+# - build_dish_servings.py, build_category_estimates.py: 식약처 음식 DB xlsx와 openpyxl
+# - build_guide_representatives.py: 외식 영양성분 자료집 제2권(2013) PDF와 poppler(pdfinfo, pdftotext)
+name: 데이터 검사
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  data-checks:
+    name: 데이터 스크립트 검사
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: ONEULSIK
+    steps:
+      - name: 저장소 받기
+        id: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 대표 분량표 비교에서 base 커밋을 읽는다
+          persist-credentials: false
+
+      # 로컬과 같은 3.11. 3.12부터 sum()의 실수 덧셈 방식이 달라져, 가운데 값을 다시 계산해 비교하는 검사는 버전을 맞춘다.
+      - name: 파이썬 준비
+        id: python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+
+      # 앞 검사가 실패해도 나머지 검사를 이어서 돌려, 실패한 검사를 한 번에 모두 보인다.
+      - name: 참고표 검사 (validate_food_references)
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: python3 -B Scripts/validate_food_references.py
+
+      - name: 어순 별칭 검사 (build_dish_order_aliases)
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: python3 -B Scripts/build_dish_order_aliases.py check
+
+      - name: 업체 제품 끝말 참고표 검사 (build_suffix_product_references)
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: python3 -B Scripts/build_suffix_product_references.py check
+
+      - name: 한 끼 메뉴 끝말 묶음 검사 (build_meal_suffix_estimates)
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: python3 -B Scripts/build_meal_suffix_estimates.py check
+
+      # 분량을 일부러 바꾸는 PR이 있어 차이가 있어도 실패로 하지 않는다. 결과는 job summary에 적는다.
+      - name: 대표 분량표 비교 (dump_food_portions, 정보만)
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        env:
+          # PR은 base 커밋, push는 직전 커밋. 수동 실행이나 직전 커밋을 읽을 수 없는 push는 HEAD의 부모 커밋
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE="$(git rev-parse HEAD^)"
+          fi
+          status=0
+          result="$(python3 -B Scripts/dump_food_portions.py compare "$BASE" 2>&1)" || status=$?
+          echo "$result"
+          {
+            echo "### 대표 분량표 비교 (dump_food_portions, 정보만)"
+            echo
+            echo "기준 커밋: \`$BASE\`"
+            echo
+            echo '```'
+            echo "$result"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # 차이가 있을 때도 종료 코드가 1이라, 비교를 끝까지 했는지는 마지막 줄(차이 N개)로 본다.
+          if [[ "$(tail -n 1 <<< "$result")" != "차이 "*"개" ]]; then
+            echo "::warning::대표 분량표 비교를 끝내지 못했습니다(종료 코드 $status)."
+          fi

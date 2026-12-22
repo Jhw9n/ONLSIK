@@ -22,6 +22,7 @@ Git 이슈·브랜치·커밋·PR 규칙은 `Docs/GitWorkflow.md`를 따른다.
 | 검색 정확도 평가 세트(#53) | `ONEULSIK/Resource/Evaluation/EvaluationSet.json`(앱 번들에 넣어 Debug 실기기 평가에서도 읽음) |
 | 평가 실행(시뮬레이터, 가짜 해석기) | `Scripts/run_eval.sh` → `TestReports/YYYY-MM-DD_HHMM_eval.md`(회귀 테스트 합계와 따로, 기대와 달라도 실패로 치지 않음) |
 | 평가 실행(실기기, 기기 안 AI) | Debug 빌드 설정 > 전시 > 평가 세트 실행(식사 기록 저장 없음, 전체 복사). 실행기: `ONEULSIK/Services/MealEvaluation.swift` |
+| 데이터 검사 CI(#91) | 저장소 루트 `.github/workflows/data-checks.yml`(6절) |
 | 음식 데이터 파일 | `ONEULSIK/Resource/Data/*.json` |
 | 음식 DB | `ONEULSIK/Resource/Data/FoodCatalog.sqlite` |
 
@@ -86,6 +87,30 @@ Git 이슈·브랜치·커밋·PR 규칙은 `Docs/GitWorkflow.md`를 따른다.
 - 실기기에서 확인한 결과는 기기, 날짜, 입력, 화면 결과를 따로 적는다.
 - 실행하지 않은 검증은 통과했다고 쓰지 않는다. 화면 배치처럼 테스트로 확인하기 어려운 항목은
   확인 방법(시뮬레이터 스냅샷 등)과 미확인 범위를 함께 적는다.
+
+### 데이터 검사: CI와 로컬(#91)
+
+main으로 가는 PR과 main push마다 GitHub Actions(`ubuntu-latest`, 파이썬 3.11)가 데이터 스크립트를 검사한다.
+Actions 탭의 "데이터 검사"에서 수동으로도 돌릴 수 있다. 앱 폴더에서 같은 명령을 돌리면 로컬에서 재현된다.
+
+| CI 검사 | 로컬에서 같은 명령 |
+| --- | --- |
+| 참고표 | `python3 -B Scripts/validate_food_references.py` |
+| 어순 별칭 | `python3 -B Scripts/build_dish_order_aliases.py check` |
+| 업체 제품 끝말 참고표 | `python3 -B Scripts/build_suffix_product_references.py check` |
+| 한 끼 메뉴 끝말 묶음 | `python3 -B Scripts/build_meal_suffix_estimates.py check` |
+| 대표 분량표 비교(정보만, 실패로 하지 않음) | `python3 -B Scripts/dump_food_portions.py compare origin/main` |
+
+- CI가 실패하면 빨간 단계의 명령을 로컬에서 돌려 오류를 확인하고, `Docs/FoodReferences.md`의 데이터 수정 규칙대로 고친다.
+- 대표 분량표 비교 결과는 실행 화면의 job summary에 나온다. 분량을 바꾸지 않은 PR인데 차이가 있으면 원인을 확인한다.
+
+CI에서 돌지 않아 로컬이나 기기에서 돌리는 것:
+
+- 저장소 밖 원본 파일이 필요한 검사
+  - `python3 -B Scripts/build_dish_servings.py <식약처 음식 DB xlsx> --check`(openpyxl 필요)
+  - `python3 -B Scripts/build_category_estimates.py <식약처 음식 DB xlsx> --check`(openpyxl 필요)
+  - `python3 -B Scripts/build_guide_representatives.py <2013.pdf> --check`(poppler 필요)
+- 전체 테스트(`Scripts/run_tests.sh`), 평가(`Scripts/run_eval.sh`), 실기기 평가
 
 ## 7. 금지 사항
 
