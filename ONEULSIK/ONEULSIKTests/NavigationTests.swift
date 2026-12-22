@@ -206,6 +206,12 @@ struct Navigation {
         }
     }
 
+    /// 스택에 화면이 이만큼(첫 화면 포함) 있고 밀려 들어오는 전환이 끝났는지
+    private func isSettled(_ window: UIWindow, screens: Int) -> Bool {
+        guard let navigation = navigationController(in: window) else { return false }
+        return navigation.viewControllers.count == screens && navigation.transitionCoordinator == nil
+    }
+
     @Test("식사 기록 흐름: 수량 확정 → 검색·식사 기록이 닫히고 기록 화면 새로 읽음")
     func mealEntryFlow() async throws {
         let router = AppRouter()
@@ -218,7 +224,12 @@ struct Navigation {
         }
         // 대기 시간 5초 → 15초(#87, 2026-12-20): 회귀 케이스가 늘어 전체 테스트 병렬 실행 부하가 클 때만 5초 안에 화면 이동이
         // 끝나지 않아 실패했다(혼자 실행 3번·main 전체 실행에서는 통과). 기대값·검사 내용은 그대로다.
-        try await wait(upTo: .seconds(15)) { router.routes == [.mealEntry, .foodSearch, .foodQuantity] && probe.completeQuantity != nil }
+        // 나중에 확인한 실제 원인은 부하가 아니라 바로 아래의 전환 중 확정이었다(#93). 시간 제한은 그대로 둔다.
+        // 수량 화면이 다 들어온 뒤(전환이 끝난 뒤) 확정한다(#93). onAppear는 밀려 들어오는 중에 불려서, 그때 바로 확정하면
+        // 이어지는 dismiss()가 가끔 무시돼 혼자 돌려도 30번 중 3번 실패했다. 실제로는 전환 중에 누를 수 없다.
+        try await wait(upTo: .seconds(15)) {
+            router.routes == [.mealEntry, .foodSearch, .foodQuantity] && probe.completeQuantity != nil && isSettled(window, screens: 4)
+        }
         let stackBefore = router.routes
         probe.completeQuantity?()
         try await wait(upTo: .seconds(15)) { router.path.isEmpty && probe.reloadCount > 0 }
