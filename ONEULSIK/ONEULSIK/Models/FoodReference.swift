@@ -37,6 +37,8 @@ nonisolated struct FoodReference: Decodable, Sendable {
     /// 같은 요리(FoodPortion.sameDishNames)의 g 자료를 대신 쓰는데(AIMealEntryService.gramFood), 켜면 지정 mL 자료와
     /// 같은 이름 가운데 값을 그대로 쓰고 분량은 국물·면 1g=1mL 규칙(VolumeAsWeight)으로 계산한다. mL 지정 자료에만 쓴다.
     let keepVolumeRecord: Bool?
+    /// 제품 이름 끝말 가운데 값 항목(#65)의 끝말이 이름과 다르거나 여러 개일 때 그 끝말(선택, #95). 카드 근거 문구에 쓴다.
+    let productNameEndings: [String]?
 
     nonisolated struct SameNameMedian: Decodable, Sendable {
         let count: Int
