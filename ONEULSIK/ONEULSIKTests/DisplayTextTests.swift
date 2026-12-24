@@ -270,6 +270,9 @@ struct StoredSourceTests {
             (ProductBasisText.product(brand: "에스피씨삼립식품주식회사대전공장", name: "아주아주긴이름의크림치즈베이글샌드위치", recordedName: "베이글"),
              "영양값은 에스피씨삼립식품 아주아주긴이름의크림치즈베이… 제품 기준"),
             (ProductBasisText.median(count: 4), "영양값은 같은 이름 제품 4개 가운데 값 기준"),
+            (ProductBasisText.note(ProductBasisText.suffixMedianBasis(endings: ["컵밥"], count: 60)), "영양값은 이름이 '컵밥'으로 끝나는 제품 60개 가운데 값 기준"),
+            (ProductBasisText.note(ProductBasisText.suffixMedianBasis(endings: ["포케", "포케샐러드", "포케볼"], count: 85)),
+             "영양값은 이름이 '포케'·'포케샐러드'·'포케볼'로 끝나는 제품 85개 가운데 값 기준"),
         ]
         for (actual, expected) in cases where actual != expected {
             failures.append(Failure(type: .displayText, message: "‘\(actual)’ (기대 ‘\(expected)’)"))
