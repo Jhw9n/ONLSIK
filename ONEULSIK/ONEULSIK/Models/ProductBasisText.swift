@@ -46,8 +46,9 @@ nonisolated enum ProductBasisText {
     }
 
     /// 이름이 음식으로 끝나는 업체 제품 N개의 가운데 값 기준 문구(참고표 생성 항목, #65). 예: "이름이 '컵밥'으로 끝나는 제품 60개 가운데 값"
-    static func suffixMedianBasis(name: String, count: Int) -> String {
-        "이름이 '\(name)'\(MealEntryItem.directionParticle(name)) 끝나는 제품 \(count)개 가운데 값"
+    /// 끝말이 여러 개인 묶음(참고표 productNameEndings, #95)은 끝말을 모두 적는다.
+    static func suffixMedianBasis(endings: [String], count: Int) -> String {
+        "이름이 \(endings.map { "'\($0)'" }.joined(separator: "·"))\(MealEntryItem.directionParticle(endings.last ?? "")) 끝나는 제품 \(count)개 가운데 값"
     }
 
     static func note(_ basis: String) -> String {

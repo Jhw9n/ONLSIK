@@ -876,6 +876,23 @@ final class AIMealEntryService: MealEntryAnalyzing {
         let food = selection.food
         let unit = selection.input.unit == "소량" ? "개" : selection.input.unit
         let name = selection.input.name
+        // 자료집 g 값을 쓰는 mL 자료(#79·#95)에 mL이나 모르는 단위를 적으면, 아래 mL 기준량 선택지는 g 자료와 단위가 달라 골라도 기록되지 않고
+        // 같은 질문이 되풀이된다. 부피를 무게로 바꾸지 않고 자료집 1인분 기준으로 고르게 한다. 인분은 calculatedItem에서 자료집 g으로 계산된다.
+        if selection.input.unit != "인분", Self.guideFood(for: selection).amountUnit != food.amountUnit {
+            MealDebugLog.log("대체 분량: 자료집 g 값을 쓰는 mL 자료 → 1인분 선택 질문(\(food.id))")
+            return .question(MealEntryQuestion(
+                title: "‘\(name)’을 얼마나 드셨나요?",
+                explanation: "입력한 분량은 이 음식의 무게로 바꾸기 어려워요. 1인분 기준으로 먹은 양을 골라주세요.",
+                choices: [1, 0.5, 1.5].map { quantity in
+                    let input = MealFoodInput(name: name, sourceText: selection.input.sourceText, quantity: quantity, unit: "인분",
+                        brand: selection.input.brand, details: selection.input.details, isSideDish: selection.input.isSideDish,
+                        hasConfirmedPortion: true)
+                    return MealEntryChoice(id: UUID().uuidString, title: "\(Self.amountText(quantity))인분", items: items,
+                        selection: MealFoodSelection(input: input, food: food, isSimilar: selection.isSimilar,
+                            isProductConfirmed: selection.isProductConfirmed), remainingFoods: remaining)
+                }
+            ))
+        }
         // 각 대체 분량은 makeItem의 분량 검사(isPlausible)를 통과할 때만 쓴다. 통과하지 못하는 값을 쓰면 같은 대체 흐름이 되풀이된다.
         // 포장 총중량 규칙(usesPackageAmount: 총중량·총열량 상한 미만)을 넘는 대용량 포장은 1단위로 쓰지 않는다(#41 2차).
         // 300개 점검에서 수량 없는 "초코케이크"가 700g 2,450kcal 제품 1개로 기록됐다.
@@ -1861,7 +1878,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
         let valued = productMedian == nil ? food : reference.applyingSameNameMedian(to: food)
         let basis = productMedian.map { median in
             reference.isSuffixProductMedian
-                ? ProductBasisText.suffixMedianBasis(name: reference.name, count: median.count)
+                ? ProductBasisText.suffixMedianBasis(endings: reference.productNameEndings ?? [reference.name], count: median.count)
                 : ProductBasisText.sameNameMedianBasis(count: median.count)
         }
         let adjusted = FoodCatalogItem(id: food.id, name: input.name, servingUnit: input.unit,
@@ -2122,8 +2139,9 @@ final class AIMealEntryService: MealEntryAnalyzing {
         // (예: 비슷한 음식 질문으로 고른 돼지갈비구이 간장). 이미 적용된 값이면 그대로다.
         // 자료집 값이 g이고 고른 DB 자료가 mL이면(#79 [B]) 100g 기준 자료로 바꿔 계산한다. 그러면 대표 분량표의 g 제공량이 그대로 쓰이고
         // DB 1인분 mL(DishServings)는 쓰지 않는다(영양값과 분량이 같은 자료집 항목의 g라 mL 변환 없음, 결정 B의 1mL=1g 일괄 적용과 다름).
-        let food = FoodReferenceCatalog.guideReference(for: selection.food, name: selection.input.name)?
-            .applyingGuideValue(to: selection.food) ?? selection.food
+        let food = Self.guideFood(for: selection)
+        // 자료집 g 값으로 100g 기준 자료로 바꾼 mL 자료인지(#79)
+        let usesGuideGrams = food.id == selection.food.id && food.amountUnit != selection.food.amountUnit
         // 국물·면 mL 항목에 대표 분량을 mL로 쓰기 전에, 같은 요리(어순만 다른 이름 포함)의 g 항목이 있으면 그 항목을 쓴다(g 항목 우선).
         // 참고표 keepVolumeRecord(#85)가 켜진 자료는 바꾸지 않고 mL 자료에 대표 분량을 mL로 쓴다.
         if selection.portionOverride == nil, !["g", "mL"].contains(selection.input.unit),
@@ -2204,7 +2222,7 @@ final class AIMealEntryService: MealEntryAnalyzing {
             // 1인분은 그 값으로 계산한다(#59, 2026-12-09 사용자 결정: 1중간접시를 1인분으로 쓰지 않음).
             // 자료집 g 값으로 100g 기준 자료로 바꾼 mL 자료(#79)는 참고표가 원래 자료(selection.food)를 가리키므로 그 자료로 찾는다(#81).
             // 이때 1인분 값이 대표 분량과 같으면(예: 보쌈 1인분 300 = 돼지고기수육 1접시 300g) 지금처럼 대표 분량 단위로 안내한다.
-            let originalServing = food.id == selection.food.id && food.amountUnit != selection.food.amountUnit
+            let originalServing = usesGuideGrams
                 ? Self.separateServingAmount(for: selection.food).flatMap { $0 == portion.grams ? nil : $0 } : nil
             let separateServing = input.unit == "인분" && !portion.accepts("인분")
                 ? Self.separateServingAmount(for: food) ?? originalServing : nil
@@ -2228,7 +2246,8 @@ final class AIMealEntryService: MealEntryAnalyzing {
             }
         } else if input.brand.isEmpty, input.details.isEmpty,
                   let reference = referenceEntry(for: input.name),
-                  let amount = reference.estimatedAmount(for: input.unit, food: food) {
+                  let amount = reference.estimatedAmount(for: input.unit, food: usesGuideGrams ? selection.food : food) {
+            // 자료집 g 값으로 바꾼 mL 자료(#79)는 참고표가 원래 자료를 가리키므로 그 자료로 찾는다. 이 항목의 분량은 자료집 g 제공량이다(#95).
             basis = amount
             count = input.quantity
             // 참고표에 소량(조금) 분량을 따로 적은 음식(볶은 견과류, #87)은 그 1회 양이라 인분으로 보여준다(#89, "1인분(30g)").
@@ -2297,6 +2316,12 @@ final class AIMealEntryService: MealEntryAnalyzing {
         item.portionNote = portionNote
         guard item.isValid else { throw MealEntryError.invalidResult }
         return item
+    }
+
+    /// 고른 자료에 자료집 값(sameNameMedian.guideSource)이 있으면 그 값으로 바꾼 자료, 없으면 고른 자료 그대로(#79)
+    private static func guideFood(for selection: MealFoodSelection) -> FoodCatalogItem {
+        FoodReferenceCatalog.guideReference(for: selection.food, name: selection.input.name)?
+            .applyingGuideValue(to: selection.food) ?? selection.food
     }
 
     /// 대표 분량(FoodPortion 표)과 별도로 참고표(FoodReferences.json)가 이 자료에 정한 1인분 값(#59).

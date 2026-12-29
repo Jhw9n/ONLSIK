@@ -2,6 +2,8 @@
 """흔한 음식인데 '음식' 자료에 같은 이름이 없고 업체 제품만 있는 음식을 참고표(FoodReferences.json)로 바로 연결한다(2026-12-10, #65 4c).
 
 대상(FOODS): 리조또·핫바·컵밥. 실기기 평가(PR #64 댓글)에서 종류 기준 추정이나 다른 음식 추천으로 내려가 틀린 음식이다.
+부리또·포케(2026-12-24 사용자 결정, #95): 찾지 못해 직접 검색으로 끝나던 음식이다. 이름이 정확히 같은 제품은 없어 끝말 묶음을 쓰고,
+끝말이 여러 개이며 여러 개 든 포장·대용량을 빼려고 한 끼 단품 무게만 모은다(PRODUCT_GROUPS).
 
 순서
 1. 식약처 「외식 영양성분 자료집」(2012~2017, SHA 확인한 PDF)에 같은 음식이 있으면 그 값을 우선한다(#45, guideSource).
@@ -44,11 +46,19 @@ GENERATED_PREFIX = "제품 이름 끝말 가운데 값(#65)"
 DISH_ALIAS_PREFIX = "어순 별칭(#51)"
 # 음식 → 1개 분량을 적을 단위(estimatedPortions 키). 수량 없는 입력은 앱 규칙대로 "인분"이 있으면 1인분, 없으면 첫 단위다
 # (AIMealEntryService.inputWithAssumedUnit, 참고표 규칙). 리조또는 한 접시 음식이라 1인분, 핫바·컵밥은 한 개씩 사 먹는 음식이라 1개.
-FOODS = {"리조또": ["개", "인분"], "핫바": ["개"], "컵밥": ["개"]}
+FOODS = {"리조또": ["개", "인분"], "핫바": ["개"], "컵밥": ["개"], "부리또": ["개"], "포케": ["인분", "그릇"]}
+# 끝말이 여러 개이거나 단품 무게만 모으는 음식(#95): endings는 이름 끝말(하나라도 맞으면 넣음, 끝의 괄호 설명은 떼지 않음),
+# weights는 포장 무게 범위(g, 양 끝 포함), aliases는 참고표 별칭. 끝말은 productNameEndings로 적어 앱 카드 문구에 그대로 보인다.
+PRODUCT_GROUPS = {
+    "부리또": {"endings": ["부리또", "브리또", "부리토"], "weights": (70, 350), "aliases": ["브리또", "부리토", "브리토"]},
+    "포케": {"endings": ["포케", "포케샐러드", "포케볼"], "weights": (100, 500), "aliases": []},
+}
 # 1개 분량을 사용자가 정한 음식(포장 무게 가운데 값·개당 무게 표보다 우선): 음식 → (g, basisNote에 남길 근거)
 PORTION_DECISIONS = {
     "리조또": (400, "1인분·1개 400g은 식당 한 접시 기준 내부 기준(사용자 결정, 2026-12-10; 식당 1접시 300~400g 내외, "
                    "식약처 리조또 밀키트 2건 1인분 약 405~444g). 편의점 제품 포장 무게 가운데 값 230g은 쓰지 않음"),
+    "부리또": (125, "1개 125g은 이 묶음의 단품 포장 무게 가운데 값(사용자 결정 내부 기준(2026-12-24), #95)"),
+    "포케": (280, "1인분·1그릇 280g은 이 묶음의 단품 포장 무게 가운데 값(사용자 결정 내부 기준(2026-12-24), #95)"),
 }
 GUIDE_VALUES = {}
 MINIMUM_PRODUCTS = 5
@@ -86,19 +96,24 @@ def groups():
     excluded_codes = {entry["code"] for entry in json.loads((DATA / "ExcludedProductCategories.json").read_text())["categories"]}
     result = {}
     for food in FOODS:
-        key = normalized(food)
-        rows = database.execute("SELECT * FROM foods WHERE name LIKE ? ORDER BY id", (f"%{food}%",)).fetchall()
+        group = PRODUCT_GROUPS.get(food)
+        keys = tuple(normalized(ending) for ending in (group["endings"] if group else [food]))
+        words = group["endings"] if group else [food]
+        rows = database.execute(f"SELECT * FROM foods WHERE {' OR '.join(['name LIKE ?'] * len(words))} ORDER BY id",
+                                [f"%{word}%" for word in words]).fetchall()
         kept, dropped = [], []
         for row in rows:
-            name = normalized(base_name(row["name"]))
+            name = normalized(row["name"] if group else base_name(row["name"]))
             if not row["brand"]:
                 dropped.append((row["name"], "업체 없음"))
-            elif not name.endswith(key):
+            elif not name.endswith(keys):
                 dropped.append((row["name"], "이름이 음식으로 끝나지 않음"))
             elif row["category_code"] in excluded_codes:
                 dropped.append((row["name"], "원료 제품 제외"))
             elif row["basis_unit"] != "g" or not row["package_amount"] or row["package_unit"] != "g":
                 dropped.append((row["name"], "g 포장 무게 없음"))
+            elif group and not group["weights"][0] <= row["package_amount"] <= group["weights"][1]:
+                dropped.append((row["name"], "단품 무게 아님"))
             else:
                 kept.append(row)
         result[food] = (kept, dropped, len(rows))
@@ -125,8 +140,12 @@ def entry(food, rows):
     decision = PORTION_DECISIONS.get(food)
     weight = decision[0] if decision else piece["grams"] if piece else package_weight
     quartiles = statistics.quantiles([row["calories"] for row in rows], n=4)
-    note = (f"{GENERATED_PREFIX}: '음식' 자료에 '{food}'가 없고 외식 영양성분 자료집(2012~2017)에도 없어, 이름이 '{food}'{direction(food)} 끝나는 "
-            f"업체 제품(g, 포장 무게 있음, 원료 제품 제외) {len(rows)}개의 100g당 가운데 값"
+    group = PRODUCT_GROUPS.get(food)
+    endings = group["endings"] if group else [food]
+    ending_text = "·".join(f"'{ending}'" for ending in endings) + direction(endings[-1])
+    weights = f", 단품 {group['weights'][0]}~{group['weights'][1]}g" if group else ""
+    note = (f"{GENERATED_PREFIX}: '음식' 자료에 '{food}'가 없고 외식 영양성분 자료집(2012~2017)에도 없어, 이름이 {ending_text} 끝나는 "
+            f"업체 제품(g, 포장 무게 있음, 원료 제품 제외{weights}) {len(rows)}개의 100g당 가운데 값"
             f"({'가운데 두 제품 평균' if len(picked) == 2 else '가운데 제품'}, 100g당 {median['calories']}kcal, "
             f"사분위 {rounded(quartiles[0])}~{rounded(quartiles[2])})을 쓴다. "
             + (f"{decision[1]}. " if decision
@@ -135,7 +154,7 @@ def entry(food, rows):
             + "생성: Scripts/build_suffix_product_references.py")
     return {
         "name": food,
-        "aliases": [],
+        "aliases": group["aliases"] if group else [],
         "referenceID": chosen["id"],
         "referenceName": chosen["name"],
         "amountUnit": "g",
@@ -144,6 +163,7 @@ def entry(food, rows):
         "category": chosen["category"],
         "allowsBrandedProduct": True,
         "estimatedPortions": {unit: weight for unit in FOODS[food]},
+        **({"productNameEndings": endings} if group else {}),
         "basisNote": note,
         "sameNameMedian": median,
     }, quartiles, weight, package_weight

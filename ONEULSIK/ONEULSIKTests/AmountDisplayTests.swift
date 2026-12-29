@@ -8,27 +8,34 @@ import Testing
 /// - grams: 국물·면은 같은 숫자를 g으로
 /// - milliliters: 음료·술 표·사용자가 적은 mL은 mL 그대로(분량 안내 문장 속 'mL' 글자는 보지 않고 숫자+mL만 본다)
 /// - unchanged: g 자료라 규칙과 관계없음(g 그대로)
+/// - asksAmount: 자료집 g 값으로 기록하는 음식(#95)을 mL로 적으면 mL로 바꾸지 않고 양을 물어 g으로 기록
+/// 2026-12-24 사용자 결정(#95)으로 변경: W01·W02는 피자·탕수육이 g 자료가 되어 hidden → unchanged, W08은 탕수육이 자료집 g 값을 써서
+/// milliliters → asksAmount. hidden·milliliters 확인은 mL 그대로인 깐풍기(W09·W10)로 옮겼다.
 @MainActor
 @Suite("분량 표시")
 struct AmountDisplayTests {
-    enum Expect: String { case hidden, grams, milliliters, unchanged }
+    enum Expect: String { case hidden, grams, milliliters, unchanged, asksAmount }
 
     @Test("mL 자료 음식의 분량 표시", arguments: [
-        ("W01", "피자 4조각", "피자", Expect.hidden),
-        ("W02", "탕수육 절반", "탕수육", Expect.hidden),
+        ("W01", "피자 4조각", "피자", Expect.unchanged),
+        ("W02", "탕수육 절반", "탕수육", Expect.unchanged),
         ("W03", "순두부찌개 절반", "순두부찌개", Expect.grams),
         ("W04", "육개장", "육개장", Expect.unchanged),
         ("W05", "아메리카노 한 잔", "아메리카노", Expect.unchanged),
         ("W06", "초코우유", "초코우유", Expect.milliliters),
         ("W07", "에너지드링크", "에너지드링크", Expect.milliliters),
-        ("W08", "탕수육 300mL", "탕수육", Expect.milliliters),
+        ("W08", "탕수육 300mL", "탕수육", Expect.asksAmount),
+        ("W09", "깐풍기 절반", "깐풍기", Expect.hidden),
+        ("W10", "깐풍기 300mL", "깐풍기", Expect.milliliters),
     ])
     func display(_ id: String, _ input: String, _ food: String, _ expect: Expect) async throws {
         let script = MealCase.LLM(food: food, brand: nil, portion: .init(amount: 200, unit: nil), pick: nil, estimate: nil)
         let service = AIMealEntryService(interpreter: FakeMealFoodInterpreter(script: script), catalog: FoodCatalogService())
         var analysis = try await service.analyze(input)
+        var titles: [String] = []
         for _ in 0..<3 {
             guard case .question(let question) = analysis, let first = question.choices.first else { break }
+            titles.append(question.title)
             analysis = try await service.resolve(first)
         }
         var failures: [Failure] = []
@@ -65,6 +72,9 @@ struct AmountDisplayTests {
                 if item.amountDisplayStyle != .asIs || hasMilliliters {
                     failures.append(Failure(type: .displayText, message: "g 자료의 표시가 바뀜"))
                 }
+            case .asksAmount:
+                if !titles.contains(where: { $0.contains("얼마나 드셨나요") }) { failures.append(Failure(type: .question, message: "양 질문 없음")) }
+                if item.food.amountUnit != "g" { failures.append(Failure(type: .unit, message: "g 자료가 아님(\(item.food.amountUnit))")) }
             }
         } else {
             failures.append(Failure(type: .error, message: "기록되지 않음"))

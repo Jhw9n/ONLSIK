@@ -172,6 +172,9 @@ def main():
                 if (len(same) < 2 or len(units) != 1 or median["unit"] != entry["amountUnit"] or median["count"] != len(same)
                         or any(abs(median[column] - value) > 1e-6 for column, value in expected.items())):
                     raise ValueError(f"Invalid sameNameMedian: {entry['name']}")
+            # 카드 문구에 보일 제품 이름 끝말(productNameEndings, #95): 제품 이름 끝말 묶음(#65) 항목에만 쓴다(값은 위에서 생성 스크립트와 비교).
+            if "productNameEndings" in entry and not entry.get("basisNote", "").startswith("제품 이름 끝말 가운데 값(#65)"):
+                raise ValueError(f"Invalid productNameEndings: {entry['name']}")
             # 대체 항목(substitute, #61): true/false만. true면 이름과 다른 음식 자료라 연결 자료 이름이 입력 이름과 달라야 하고,
             # basisNote에 결정 메모(날짜와 '결정', '대체')가 있어야 한다. 별칭(같은 음식의 다른 이름)에는 쓰지 않는다.
             substitute = entry.get("substitute", False)
