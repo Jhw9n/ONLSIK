@@ -5,6 +5,10 @@
 부리또·포케(2026-12-24 사용자 결정, #95): 찾지 못해 직접 검색으로 끝나던 음식이다. 이름이 정확히 같은 제품은 없어 끝말 묶음을 쓰고,
 끝말이 여러 개이며 여러 개 든 포장·대용량을 빼려고 한 끼 단품 무게만 모은다(PRODUCT_GROUPS).
 
+가츠동·오코노미야키(2026-12-30 사용자 결정, #97): 같은 이름 제품이 한두 개뿐이라 값이 치우치던 음식이다. 부리또와 같은 방식.
+제육도시락(2026-12-30 사용자 결정, #97): 한 끼 메뉴 끝말 묶음(MealSuffixEstimates.json, #71)의 제육도시락과 같은 묶음·값을 쓴다
+(MEAL_SUFFIX_GROUPS, 값이 다르면 멈춘다).
+
 순서
 1. 식약처 「외식 영양성분 자료집」(2012~2017, SHA 확인한 PDF)에 같은 음식이 있으면 그 값을 우선한다(#45, guideSource).
    2026-12-10 확인: 여섯 권 모두 리조또·핫바·컵밥이 없다(2012·2013·2015·2017은 pdftotext, 2014·2016은 이미지라 OCR로 확인).
@@ -46,21 +50,29 @@ GENERATED_PREFIX = "제품 이름 끝말 가운데 값(#65)"
 DISH_ALIAS_PREFIX = "어순 별칭(#51)"
 # 음식 → 1개 분량을 적을 단위(estimatedPortions 키). 수량 없는 입력은 앱 규칙대로 "인분"이 있으면 1인분, 없으면 첫 단위다
 # (AIMealEntryService.inputWithAssumedUnit, 참고표 규칙). 리조또는 한 접시 음식이라 1인분, 핫바·컵밥은 한 개씩 사 먹는 음식이라 1개.
-FOODS = {"리조또": ["개", "인분"], "핫바": ["개"], "컵밥": ["개"], "부리또": ["개"], "포케": ["인분", "그릇"]}
+FOODS = {"리조또": ["개", "인분"], "핫바": ["개"], "컵밥": ["개"], "부리또": ["개"], "포케": ["인분", "그릇"],
+         "가츠동": ["인분", "그릇", "개"], "오코노미야키": ["개", "인분"], "제육도시락": ["개", "인분"]}
 # 끝말이 여러 개이거나 단품 무게만 모으는 음식(#95): endings는 이름 끝말(하나라도 맞으면 넣음, 끝의 괄호 설명은 떼지 않음),
 # weights는 포장 무게 범위(g, 양 끝 포함), aliases는 참고표 별칭. 끝말은 productNameEndings로 적어 앱 카드 문구에 그대로 보인다.
 PRODUCT_GROUPS = {
     "부리또": {"endings": ["부리또", "브리또", "부리토"], "weights": (70, 350), "aliases": ["브리또", "부리토", "브리토"]},
     "포케": {"endings": ["포케", "포케샐러드", "포케볼"], "weights": (100, 500), "aliases": []},
+    "가츠동": {"endings": ["가츠동", "가쓰동", "카츠동"], "weights": (200, 600), "aliases": ["가쓰동", "카츠동"]},
+    "오코노미야키": {"endings": ["오코노미야키", "오코노미야끼"], "weights": (200, 400), "aliases": ["오코노미야끼"]},
 }
 # 1개 분량을 사용자가 정한 음식(포장 무게 가운데 값·개당 무게 표보다 우선): 음식 → (g, basisNote에 남길 근거)
 PORTION_DECISIONS = {
     "리조또": (400, "1인분·1개 400g은 식당 한 접시 기준 내부 기준(사용자 결정, 2026-12-10; 식당 1접시 300~400g 내외, "
                    "식약처 리조또 밀키트 2건 1인분 약 405~444g). 편의점 제품 포장 무게 가운데 값 230g은 쓰지 않음"),
     "부리또": (125, "1개 125g은 이 묶음의 단품 포장 무게 가운데 값(사용자 결정 내부 기준(2026-12-24), #95)"),
+    "가츠동": (500, "1인분·1그릇·1개 500g은 외식 영양성분 자료집 덮밥 대표 분량(제육덮밥·불고기덮밥 500g)을 빌린 값(사용자 결정 내부 기준(2026-12-30), #97)"),
+    "오코노미야키": (310, "1인분·1개 310g은 이 묶음의 단품 포장 무게 가운데 값(사용자 결정 내부 기준(2026-12-30), #97)"),
+    "제육도시락": (406.5, "1인분·1개 406.5g은 한 끼 메뉴 끝말 묶음(MealSuffixEstimates.json, #71)의 포장 무게 가운데 값(사용자 결정 내부 기준(2026-12-30), #97)"),
     "포케": (280, "1인분·1그릇 280g은 이 묶음의 단품 포장 무게 가운데 값(사용자 결정 내부 기준(2026-12-24), #95)"),
 }
 GUIDE_VALUES = {}
+# 한 끼 메뉴 끝말 묶음(MealSuffixEstimates.json, #71)과 같은 묶음을 쓰는 음식 → 그 묶음의 대상 끝말(DB에서 찾을 말). 값이 다르면 멈춘다.
+MEAL_SUFFIX_GROUPS = {"제육도시락": "도시락"}
 MINIMUM_PRODUCTS = 5
 TRAILING_NOTE = re.compile(r"\s*[(\[][^()\[\]]*[)\]]\s*$")
 
@@ -98,7 +110,7 @@ def groups():
     for food in FOODS:
         group = PRODUCT_GROUPS.get(food)
         keys = tuple(normalized(ending) for ending in (group["endings"] if group else [food]))
-        words = group["endings"] if group else [food]
+        words = group["endings"] if group else [MEAL_SUFFIX_GROUPS.get(food, food)]
         rows = database.execute(f"SELECT * FROM foods WHERE {' OR '.join(['name LIKE ?'] * len(words))} ORDER BY id",
                                 [f"%{word}%" for word in words]).fetchall()
         kept, dropped = [], []
@@ -121,6 +133,18 @@ def groups():
     return result
 
 
+def check_meal_suffix(food, median, weight):
+    """한 끼 메뉴 끝말 묶음(#71)과 같은 묶음을 쓰는 음식은 그 표의 값과 같아야 한다."""
+    if food not in MEAL_SUFFIX_GROUPS:
+        return
+    group = next((item for item in json.loads((DATA / "MealSuffixEstimates.json").read_text())["groups"]
+                  if item["suffix"] == normalized(food)), None)
+    expected = group and (group["count"], group["pieceAmount"], *group["per100g"].values())
+    actual = (median["count"], weight, median["calories"], median["carbohydrates"], median["protein"], median["fat"])
+    if expected != actual:
+        sys.exit(f"{food}: MealSuffixEstimates.json 묶음과 값이 다릅니다: {expected} / {actual}")
+
+
 def entry(food, rows):
     ordered = sorted(rows, key=lambda row: (row["calories"], row["id"]))
     half = len(ordered) // 2
@@ -139,6 +163,7 @@ def entry(food, rows):
                   if entry["unit"] == "개" and normalized(food) in map(normalized, entry["names"])), None)
     decision = PORTION_DECISIONS.get(food)
     weight = decision[0] if decision else piece["grams"] if piece else package_weight
+    check_meal_suffix(food, median, weight)
     quartiles = statistics.quantiles([row["calories"] for row in rows], n=4)
     group = PRODUCT_GROUPS.get(food)
     endings = group["endings"] if group else [food]
